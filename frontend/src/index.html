@@ -13,9 +13,11 @@
   <meta property="og:type" content="website">
   <link rel="icon" type="image/png" sizes="64x64" href="favicon.png">
   <link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&display=swap" rel="stylesheet">
+  <!-- Oswald (licencia OFL) servida desde el mismo sitio: sin hoja externa que bloquee el primer pintado -->
+  <link rel="preload" href="/fonts/oswald-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <!-- Póster del video del inicio (elemento LCP): se pide de una vez, sin esperar al componente -->
+  <link rel="preload" href="/media/video-presentacion.webp" as="image" type="image/webp" fetchpriority="high">
+  <link rel="preconnect" href="https://proyecto-final-atletico-sucre.onrender.com" crossorigin>
 </head>
 <body>
   <app-root></app-root>
