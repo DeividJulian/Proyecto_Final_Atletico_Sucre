@@ -25,6 +25,7 @@ from main import app, init_database  # noqa: E402
 from models import Category, Coach, TrainingSession, User, Venue  # noqa: E402
 from security import hash_password  # noqa: E402
 from services.mailer import OUTBOX  # noqa: E402
+from services.rate_limit import limiter  # noqa: E402
 
 assert str(engine.url).startswith("sqlite"), "Tests must only run against SQLite"
 
@@ -40,6 +41,7 @@ def fresh_database():
     init_database()
     _seed_structure()
     OUTBOX.clear()
+    limiter.clear()
 
 
 def _seed_structure() -> None:

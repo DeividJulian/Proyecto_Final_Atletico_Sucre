@@ -53,6 +53,7 @@ ERROR_TEXT = {
     404: "El recurso no existe o no pertenece al usuario",
     409: "Conflicto con los datos actuales (duplicado, ya aprobado, etc.)",
     422: "Datos de entrada inválidos",
+    429: "Demasiados intentos; esperar los minutos que indica el mensaje",
     502: "Falló un servicio externo (correo o almacenamiento)",
 }
 
@@ -93,6 +94,34 @@ for catalog in catalog_routers:
 @app.get("/health", response_model=HealthOut, tags=["sistema"], summary="Estado del servidor (lo usa Render)")
 def health() -> HealthOut:
     return HealthOut(status="ok")
+
+
+# ---------- security headers (the API only answers JSON; /docs needs the Swagger assets from its CDN)
+
+SECURITY_HEADERS = {
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "no-referrer",
+    "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+    "Cross-Origin-Opener-Policy": "same-origin",
+}
+DOCS_PATHS = ("/docs", "/redoc", "/openapi.json")
+PRIVATE_PATHS = ("/me", "/coach", "/admin", "/auth")
+
+
+@app.middleware("http")
+async def security_headers(request: Request, call_next):
+    response = await call_next(request)
+    for key, value in SECURITY_HEADERS.items():
+        response.headers.setdefault(key, value)
+    path = request.url.path
+    if not path.startswith(DOCS_PATHS):
+        response.headers.setdefault("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'")
+    if not config.IS_DEVELOPMENT:
+        response.headers.setdefault("Strict-Transport-Security", "max-age=63072000; includeSubDomains")
+    if path.startswith(PRIVATE_PATHS):
+        response.headers.setdefault("Cache-Control", "no-store")  # personal data must not stay in caches
+    return response
 
 
 # ---------- request log
@@ -169,7 +198,9 @@ async def validation_handler(_request: Request, exc: RequestValidationError):
 
 @app.exception_handler(DomainError)
 async def domain_handler(_request: Request, exc: DomainError):
-    return JSONResponse(status_code=exc.status_code, content={"detail": exc.detail})
+    retry_after = getattr(exc, "retry_after", None)
+    headers = {"Retry-After": str(retry_after)} if retry_after else None
+    return JSONResponse(status_code=exc.status_code, content={"detail": exc.detail}, headers=headers)
 
 
 @app.exception_handler(StarletteHTTPException)
