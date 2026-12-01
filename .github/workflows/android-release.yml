@@ -106,6 +106,8 @@ jobs:
               def mirror = repos.maven { url = mirrorUrl; name = 'MavenCentralMirror' }
               repos.remove(mirror)
               repos.addFirst(mirror)
+              // Adding a repository replaces the implicit default: keep the Gradle Plugin Portal after the mirror
+              repos.gradlePluginPortal()
               useMirror(repos)
               useMirror(settings.dependencyResolutionManagement.repositories)
           }
