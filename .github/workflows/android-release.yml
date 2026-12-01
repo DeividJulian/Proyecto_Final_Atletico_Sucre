@@ -1,0 +1,190 @@
+# Builds the signed APK and publishes it in GitHub Releases when a version tag is pushed:
+#   git tag v1.0.0
+#   git push origin v1.0.0
+#
+# Required repository secrets (Settings → Secrets and variables → Actions):
+#   ANDROID_KEYSTORE_BASE64   the .jks file in base64 (see mobile/README.md, "Firma del APK")
+#   ANDROID_KEYSTORE_PASSWORD password of the keystore
+#   ANDROID_KEY_ALIAS         alias of the key (atletico-sucre)
+#   ANDROID_KEY_PASSWORD      password of the key (with keytool -storetype PKCS12 it is the same as the keystore's)
+name: App móvil - publicar APK
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag ya creado que se quiere (re)publicar, por ejemplo v1.0.0"
+        required: true
+
+permissions:
+  contents: write # create the release and upload the APK
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      TAG: ${{ github.event.inputs.tag || github.ref_name }}
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
+
+      - name: Revisar los secretos de firma
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          missing=""
+          [ -z "$KEYSTORE" ] && missing="$missing ANDROID_KEYSTORE_BASE64"
+          [ -z "$STORE_PASSWORD" ] && missing="$missing ANDROID_KEYSTORE_PASSWORD"
+          [ -z "$KEY_ALIAS" ] && missing="$missing ANDROID_KEY_ALIAS"
+          [ -z "$KEY_PASSWORD" ] && missing="$missing ANDROID_KEY_PASSWORD"
+          if [ -n "$missing" ]; then
+            echo "::error::Faltan secretos del repositorio:$missing (ver mobile/README.md, 'Firma del APK')"
+            exit 1
+          fi
+          case "$TAG" in
+            v[0-9]*.[0-9]*.[0-9]*) ;;
+            *) echo "::error::El tag debe tener la forma v1.0.0 (llegó '$TAG')"; exit 1 ;;
+          esac
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+          # Keeps the Gradle downloads between runs (fewer requests to Maven Central)
+          cache: gradle
+          cache-dependency-path: |
+            mobile/android/*.gradle*
+            mobile/android/app/*.gradle*
+            mobile/android/gradle/wrapper/gradle-wrapper.properties
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          # Fixed version: the Android/Gradle files were generated with it (a newer Flutter asks for newer Gradle).
+          # To move to a new Flutter, update this and the Gradle/AGP/Kotlin versions together.
+          flutter-version: "3.41.0"
+          cache: true
+
+      - name: Dependencias
+        run: flutter pub get
+
+      - name: Análisis estático
+        run: flutter analyze --no-fatal-infos
+
+      - name: Pruebas
+        run: flutter test
+
+      - name: Espejo de Maven Central (solo en CI)
+        shell: bash
+        run: |
+          # Maven Central answers 429 (too many requests) to GitHub's shared runners. This init script, which only
+          # exists on the CI machine, downloads the same artifacts from Google's official mirror of Maven Central.
+          mkdir -p ~/.gradle/init.d
+          cat > ~/.gradle/init.d/maven-central-mirror.gradle <<'GRADLE'
+          def mirrorUrl = 'https://maven-central.storage-download.googleapis.com/maven2/'
+          def central = ['https://repo.maven.apache.org/maven2', 'https://repo1.maven.org/maven2']
+          def useMirror = { repos ->
+              repos.configureEach { repo ->
+                  if (repo instanceof MavenArtifactRepository && central.any { repo.url.toString().startsWith(it) }) {
+                      repo.url = mirrorUrl
+                  }
+              }
+          }
+          beforeSettings { settings ->
+              def repos = settings.pluginManagement.repositories
+              def mirror = repos.maven { url = mirrorUrl; name = 'MavenCentralMirror' }
+              repos.remove(mirror)
+              repos.addFirst(mirror)
+              // Adding a repository replaces the implicit default: keep the Gradle Plugin Portal after the mirror
+              repos.gradlePluginPortal()
+              useMirror(repos)
+              useMirror(settings.dependencyResolutionManagement.repositories)
+          }
+          allprojects {
+              useMirror(buildscript.repositories)
+              useMirror(repositories)
+          }
+          GRADLE
+          sed -i 's/^          //' ~/.gradle/init.d/maven-central-mirror.gradle
+          cat ~/.gradle/init.d/maven-central-mirror.gradle
+
+      - name: Ícono con el escudo
+        run: dart run flutter_launcher_icons
+
+      - name: Preparar la firma (el keystore solo existe dentro de esta máquina)
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          echo "$KEYSTORE" | base64 --decode > android/app/upload-keystore.jks
+          {
+            echo "storeFile=upload-keystore.jks"
+            echo "storePassword=$STORE_PASSWORD"
+            echo "keyAlias=$KEY_ALIAS"
+            echo "keyPassword=$KEY_PASSWORD"
+          } > android/key.properties
+
+      - name: Compilar el APK firmado
+        shell: bash
+        run: |
+          VERSION="${TAG#v}"
+          set +e
+          # Up to 3 tries: Maven Central sometimes answers 429 (too many requests) to shared CI machines
+          for attempt in 1 2 3; do
+            flutter build apk --release --build-name="$VERSION" --build-number="${{ github.run_number }}" 2>&1 | tee build.log
+            status=${PIPESTATUS[0]}
+            if [ "$status" -eq 0 ] || ! grep -qE "status code 429|Could not resolve|Could not GET|Connection reset|timed out" build.log; then
+              break
+            fi
+            echo "::warning::Fallo de red al descargar dependencias (intento $attempt). Reintento en 60 s."
+            sleep 60
+          done
+          set -e
+          if [ "$status" -ne 0 ]; then
+            summary=$(grep -E -A12 "What went wrong|FAILURE:|error:|Error:|Exception" build.log | head -80 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')
+            echo "::error title=Falló la compilación del APK::${summary}"
+            exit "$status"
+          fi
+          mkdir -p ../dist
+          cp build/app/outputs/flutter-apk/app-release.apk "../dist/atletico-sucre-$TAG.apk"
+          cd ../dist
+          sha256sum "atletico-sucre-$TAG.apk" > "atletico-sucre-$TAG.apk.sha256"
+          cat "atletico-sucre-$TAG.apk.sha256"
+
+      - name: Mostrar el certificado con el que se firmó
+        run: keytool -printcert -jarfile "../dist/atletico-sucre-$TAG.apk" | head -12
+
+      - name: Borrar el keystore de la máquina
+        if: always()
+        run: rm -f android/app/upload-keystore.jks android/key.properties
+
+      - name: Publicar en GitHub Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ env.TAG }}
+          name: Atlético Sucre ${{ env.TAG }}
+          files: |
+            dist/atletico-sucre-${{ env.TAG }}.apk
+            dist/atletico-sucre-${{ env.TAG }}.apk.sha256
+          body: |
+            App para padres de familia del **Club Atlético Sucre** (Android 7.0 o superior).
+
+            **Cómo instalarla**
+            1. Descarga `atletico-sucre-${{ env.TAG }}.apk` desde el celular.
+            2. Ábrela. Si Android pide permiso, toca **Configuración** y activa **Permitir de esta fuente** (instalar apps desconocidas) para tu navegador o el administrador de archivos.
+            3. Vuelve atrás, toca **Instalar** y entra con tu **celular (WhatsApp)** y tu contraseña.
+
+            La app no pide permisos especiales: solo usa internet y abre WhatsApp para enviar comprobantes.

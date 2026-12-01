@@ -1,0 +1,112 @@
+# Checks the Flutter app on every push that touches mobile/: analyze, tests and an (unsigned) release build.
+# Flutter runs only here, in GitHub's cloud, never on the developer's PC.
+name: App móvil - pruebas
+
+on:
+  push:
+    paths:
+      - "mobile/**"
+      - ".github/workflows/mobile-ci.yml"
+  pull_request:
+    paths:
+      - "mobile/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+          # Keeps the Gradle downloads between runs (fewer requests to Maven Central)
+          cache: gradle
+          cache-dependency-path: |
+            mobile/android/*.gradle*
+            mobile/android/app/*.gradle*
+            mobile/android/gradle/wrapper/gradle-wrapper.properties
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          # Fixed version: the Android/Gradle files were generated with it (a newer Flutter asks for newer Gradle).
+          # To move to a new Flutter, update this and the Gradle/AGP/Kotlin versions together.
+          flutter-version: "3.41.0"
+          cache: true
+
+      - name: Dependencias
+        run: flutter pub get
+
+      - name: Análisis estático
+        run: flutter analyze --no-fatal-infos
+
+      - name: Pruebas
+        run: flutter test
+
+      - name: Espejo de Maven Central (solo en CI)
+        shell: bash
+        run: |
+          # Maven Central answers 429 (too many requests) to GitHub's shared runners. This init script, which only
+          # exists on the CI machine, downloads the same artifacts from Google's official mirror of Maven Central.
+          mkdir -p ~/.gradle/init.d
+          cat > ~/.gradle/init.d/maven-central-mirror.gradle <<'GRADLE'
+          def mirrorUrl = 'https://maven-central.storage-download.googleapis.com/maven2/'
+          def central = ['https://repo.maven.apache.org/maven2', 'https://repo1.maven.org/maven2']
+          def useMirror = { repos ->
+              repos.configureEach { repo ->
+                  if (repo instanceof MavenArtifactRepository && central.any { repo.url.toString().startsWith(it) }) {
+                      repo.url = mirrorUrl
+                  }
+              }
+          }
+          beforeSettings { settings ->
+              def repos = settings.pluginManagement.repositories
+              def mirror = repos.maven { url = mirrorUrl; name = 'MavenCentralMirror' }
+              repos.remove(mirror)
+              repos.addFirst(mirror)
+              // Adding a repository replaces the implicit default: keep the Gradle Plugin Portal after the mirror
+              repos.gradlePluginPortal()
+              useMirror(repos)
+              useMirror(settings.dependencyResolutionManagement.repositories)
+          }
+          allprojects {
+              useMirror(buildscript.repositories)
+              useMirror(repositories)
+          }
+          GRADLE
+          sed -i 's/^          //' ~/.gradle/init.d/maven-central-mirror.gradle
+          cat ~/.gradle/init.d/maven-central-mirror.gradle
+
+      - name: Ícono con el escudo
+        run: dart run flutter_launcher_icons
+
+      - name: Compilar APK (sin firma de producción)
+        shell: bash
+        run: |
+          set +e
+          # Up to 3 tries: Maven Central sometimes answers 429 (too many requests) to shared CI machines
+          for attempt in 1 2 3; do
+            flutter build apk --release 2>&1 | tee build.log
+            status=${PIPESTATUS[0]}
+            if [ "$status" -eq 0 ] || ! grep -qE "status code 429|Could not resolve|Could not GET|Connection reset|timed out" build.log; then
+              break
+            fi
+            echo "::warning::Fallo de red al descargar dependencias (intento $attempt). Reintento en 60 s."
+            sleep 60
+          done
+          if [ "$status" -ne 0 ]; then
+            # Show the cause as an annotation (visible on the run page without downloading the logs)
+            summary=$(grep -E -A12 "What went wrong|FAILURE:|error:|Error:|Exception" build.log | head -80 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')
+            echo "::error title=Falló la compilación del APK::${summary}"
+          fi
+          exit $status
