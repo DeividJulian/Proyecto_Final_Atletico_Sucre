@@ -32,7 +32,7 @@ jobs:
       run:
         working-directory: mobile
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           ref: ${{ github.event.inputs.tag || github.ref }}
 
@@ -57,7 +57,7 @@ jobs:
             *) echo "::error::El tag debe tener la forma v1.0.0 (llegó '$TAG')"; exit 1 ;;
           esac
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "17"
@@ -95,9 +95,18 @@ jobs:
           } > android/key.properties
 
       - name: Compilar el APK firmado
+        shell: bash
         run: |
           VERSION="${TAG#v}"
-          flutter build apk --release --build-name="$VERSION" --build-number="${{ github.run_number }}"
+          set +e
+          flutter build apk --release --build-name="$VERSION" --build-number="${{ github.run_number }}" 2>&1 | tee build.log
+          status=${PIPESTATUS[0]}
+          set -e
+          if [ "$status" -ne 0 ]; then
+            summary=$(grep -E -A12 "What went wrong|FAILURE:|error:|Error:|Exception" build.log | head -80 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')
+            echo "::error title=Falló la compilación del APK::${summary}"
+            exit "$status"
+          fi
           mkdir -p ../dist
           cp build/app/outputs/flutter-apk/app-release.apk "../dist/atletico-sucre-$TAG.apk"
           cd ../dist
@@ -120,7 +129,7 @@ jobs:
             dist/atletico-sucre-${{ env.TAG }}.apk
             dist/atletico-sucre-${{ env.TAG }}.apk.sha256
           body: |
-            App para padres de familia del **Club Atlético Sucre** (Android 5.0 o superior).
+            App para padres de familia del **Club Atlético Sucre** (Android 7.0 o superior).
 
             **Cómo instalarla**
             1. Descarga `atletico-sucre-${{ env.TAG }}.apk` desde el celular.

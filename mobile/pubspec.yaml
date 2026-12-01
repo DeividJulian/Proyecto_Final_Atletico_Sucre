@@ -42,4 +42,4 @@ flutter_launcher_icons:
   image_path: "assets/escudo.png"
   adaptive_icon_background: "#111111"
   adaptive_icon_foreground: "assets/escudo.png"
-  min_sdk_android: 21
+  min_sdk_android: 24

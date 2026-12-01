@@ -32,7 +32,8 @@ android {
 
     defaultConfig {
         applicationId = "co.atleticosucre.app"
-        minSdk = flutter.minSdkVersion
+        // Android 7.0 or newer (fixed, so the requirement shown on the website does not change with Flutter)
+        minSdk = 24
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
