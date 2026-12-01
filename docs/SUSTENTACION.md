@@ -64,6 +64,9 @@ para cada rol: padre, profesor y administrador. Además incluye un modelo que al
    - **Observaciones** del profesor.
 3. **Seguridad en vivo:** cambiar en la URL `/padre/hijos/ID` por el ID de un hijo de otra familia. Aparece "no encontrado".
    **Decir:** "Respondemos 404 y no 403, para no revelar que ese niño existe."
+4. **App Android** (si ya publicaste el APK): en el celular, abrir "Atlético Sucre", entrar con el celular del padre de
+   prueba y mostrar Mis hijos → Pagos → **Enviar comprobante por WhatsApp**. **Decir:** "El APK no se compila en un PC:
+   GitHub Actions lo prueba, lo firma con una llave guardada como secreto y lo publica en Releases cuando creamos un tag."
 
 ### 5. Panel del profesor (2 min), ventana 3
 1. **Asistencia de hoy**: elegir el entrenamiento y marcar a todos presentes con un toque; cambiar uno a "tarde" y guardar.
@@ -96,7 +99,8 @@ para cada rol: padre, profesor y administrador. Además incluye un modelo que al
   - 166 pruebas del backend y 40 del frontend;
   - axe sin violaciones en 23 páginas;
   - Lighthouse con 100 en accesibilidad, buenas prácticas y SEO (ver la [tabla](#lighthouse)).
-- **Pendiente:** la app Flutter (Fase 7), y reentrenar el modelo cuando el club tenga datos reales de retiros.
+- **App Android:** el APK se construye y se firma en GitHub Actions y se descarga desde la web con botón y QR.
+- **Pendiente:** reentrenar el modelo cuando el club tenga datos reales de retiros.
 - **Decir:** "Todo está desplegado y en uso: Vercel, Render y Supabase, con costo cero."
 
 ## Cómo explicar la parte técnica
@@ -224,7 +228,7 @@ Dentro de la API, el orden es **router → service → repository → modelo**:
     duerme. Supabase gratis pausa el proyecto tras 7 días sin actividad.
 
 15. **¿Qué falta y qué harían después?**
-    - La app Flutter (Fase 7): el login y "mis hijos" ya están en la rama `feature/mobile`.
+    - Publicar la app en Google Play (hoy se instala como APK desde la web).
     - Notificaciones por WhatsApp en lote y el carnet digital.
     - Reentrenar el modelo con datos reales.
     - Pagos en línea, si el club lo decide.

@@ -12,7 +12,9 @@ Plataforma web de la escuela de fútbol **Club Atlético Sucre**, "Embajadores d
 - **Panel del administrador:** inscripciones (con "Avisar por WhatsApp"), deportistas, pagos, **recordatorios por WhatsApp**,
   profesores, claves temporales, categorías y horarios, noticias, galería, ajustes con las plantillas de los mensajes y
   **riesgo de deserción** (modelo de aprendizaje automático).
-- **App móvil Flutter:** **pendiente** (Fase 7 en pausa).
+- **App Android para padres (Flutter):** ingreso por celular, mis hijos, horario y sede, asistencia, pagos con "Enviar
+  comprobante por WhatsApp", observaciones y avisos. El APK se construye y firma en **GitHub Actions** y se publica en
+  GitHub Releases (ver [mobile/README.md](mobile/README.md)).
 
 > "Importa más el cómo se gana que el resultado."
 
@@ -24,7 +26,7 @@ Plataforma web de la escuela de fútbol **Club Atlético Sucre**, "Embajadores d
 | API (Render) | https://proyecto-final-atletico-sucre.onrender.com: documentación interactiva en [/docs](https://proyecto-final-atletico-sucre.onrender.com/docs) y estado en [/health](https://proyecto-final-atletico-sucre.onrender.com/health) |
 | Base de datos | PostgreSQL en Supabase (Session pooler, puerto 5432), con RLS activado en todas las tablas |
 | Archivos privados | Supabase Storage, bucket privado `atletico-sucre` (fotos y comprobantes) |
-| APK Android | **Pendiente (Fase 7 en pausa).** La parte 1 está en la rama `feature/mobile`; se publicará en GitHub Releases |
+| APK Android | GitHub Releases (lo publica `.github/workflows/android-release.yml` al subir un tag `v1.0.0`); el sitio lo ofrece en "Descarga nuestra app" con botón y QR |
 
 > El plan gratis de Render se duerme tras 15 minutos sin uso y la primera visita tarda unos 50 s. Antes de una presentación
 > corre `scripts\despertar.bat` (ver [Antes de presentar](#antes-de-presentar)).
@@ -411,7 +413,8 @@ npm start
 │   ├── src/app/shared/     componentes reutilizables (CRUD, formularios, confirmación…)
 │   ├── src/app/pages/      public, auth, padre, profesor, admin
 │   └── vercel.json         build, rewrites SPA, caché y encabezados de seguridad
-├── mobile/                 Flutter: PENDIENTE (código en la rama feature/mobile)
+├── mobile/                 Flutter (Riverpod): app de padres; el APK se construye en GitHub Actions
+├── .github/workflows/      mobile-ci.yml (pruebas en cada push de mobile/) y android-release.yml (APK firmado)
 ├── scripts/despertar.bat   despierta Render y revisa producción antes de presentar
 ├── docs/SUSTENTACION.md    guion de la presentación y preguntas probables
 └── CLAUDE.md               contexto y reglas del proyecto
@@ -514,6 +517,6 @@ Estima qué deportistas **aprobados** podrían abandonar el club, para que el ad
 | 1-3. Backend, base de datos y despliegue en Render | Lista |
 | 4-5. Sitio público, registro y paneles de padre, profesor y admin | Lista |
 | 6. Producción en Vercel y Supabase Storage | Lista |
-| **7. App móvil Flutter** | **Pendiente (en pausa).** La parte 1 (login y mis hijos) está en la rama `feature/mobile`. Antes de retomarla hay que reinstalar Flutter limpio e instalar Android Studio |
+| 7. App móvil Flutter | Lista: compila y pasa las pruebas en GitHub Actions. Para publicar el primer APK falta crear el keystore y los *secrets* (pasos en [mobile/README.md](mobile/README.md)) y subir el tag `v1.0.0` |
 | 8. Modelo de riesgo de deserción | Lista (con datos sintéticos) |
 | 9. Revisión final: pruebas, seguridad, accesibilidad, Lighthouse y documentación | Lista |
