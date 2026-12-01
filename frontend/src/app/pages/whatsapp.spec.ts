@@ -1,7 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 
 import { API_URL } from '../core/config/api-url';
 import { PublicClub } from '../core/models/public';
@@ -33,17 +33,62 @@ describe('WhatsApp instead of email', () => {
 
   afterEach(() => http.verify());
 
-  it('forgot password: opens the club chat asking for a temporary password', () => {
+  it('forgot password without the bot: opens the club chat asking for a temporary password', () => {
     const fixture = TestBed.createComponent(ForgotPassword);
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const page = fixture.componentInstance as any;
     page.name.set('Laura Gómez');
+    fixture.detectChanges();
+    http.expectOne(`${API_URL}/auth/password/methods`).flush({ whatsapp_bot: false });
     fixture.detectChanges();
     const link = (fixture.nativeElement as HTMLElement).querySelector('a.btn--whatsapp') as HTMLAnchorElement;
     expect(link.href.startsWith('https://wa.me/573218543957?text=')).toBe(true);
     const text = decodeURIComponent(link.href.split('text=')[1]);
     expect(text).toContain('Laura Gómez');
     expect(text).toContain('clave temporal');
+  });
+
+  it('forgot password with the bot: code, WhatsApp link, polling every 3 s and new password', () => {
+    vi.useFakeTimers();
+    try {
+      const fixture = TestBed.createComponent(ForgotPassword);
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const page = fixture.componentInstance as any;
+      fixture.detectChanges();
+      http.expectOne(`${API_URL}/auth/password/methods`).flush({ whatsapp_bot: true });
+      expect(page.step()).toBe('phone');
+
+      page.phoneForm.setValue({ phone: '310 100 0001' });
+      page.start();
+      http.expectOne(`${API_URL}/auth/password/whatsapp-start`).flush({
+        request_id: 'req-123456789', code: '482913', expires_in: 600,
+        whatsapp_url: 'https://wa.me/573001112233?text=RECUPERAR%20482913',
+      });
+      fixture.detectChanges();
+      const link = (fixture.nativeElement as HTMLElement).querySelector('a.btn--whatsapp') as HTMLAnchorElement;
+      expect(link.textContent).toContain('Verificar por WhatsApp');
+      expect(link.href).toBe('https://wa.me/573001112233?text=RECUPERAR%20482913');
+
+      // First check right away, then every 3 s
+      const first = http.expectOne(`${API_URL}/auth/password/whatsapp-status`);
+      expect(first.request.body).toEqual({ request_id: 'req-123456789' });
+      first.flush({ status: 'pending', reset_token: null });
+      vi.advanceTimersByTime(3000);
+      http.expectOne(`${API_URL}/auth/password/whatsapp-status`).flush({ status: 'verified', reset_token: 'token-unico-0123456789' });
+      expect(page.step()).toBe('password');
+      vi.advanceTimersByTime(9000);
+      http.expectNone(`${API_URL}/auth/password/whatsapp-status`); // polling stopped
+
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+      page.passwordForm.setValue({ password: 'NuevaClave2027', confirm: 'NuevaClave2027' });
+      page.save();
+      const reset = http.expectOne(`${API_URL}/auth/password/whatsapp-reset`);
+      expect(reset.request.body).toEqual({ reset_token: 'token-unico-0123456789', new_password: 'NuevaClave2027' });
+      reset.flush({ detail: 'Contraseña actualizada.' });
+      expect(navigate).toHaveBeenCalledWith('/ingresar');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('reminders: the button marks the reminder as sent today', () => {

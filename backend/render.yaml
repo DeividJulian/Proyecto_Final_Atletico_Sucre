@@ -27,6 +27,13 @@ services:
         sync: false
       - key: ADMIN_PASSWORD_INICIAL
         sync: false
+      # Optional: password recovery verified by WhatsApp (webhook /webhooks/whatsapp). Empty = temporary password
+      - key: WHATSAPP_VERIFY_TOKEN
+        sync: false
+      - key: WHATSAPP_APP_SECRET
+        sync: false
+      - key: WHATSAPP_BOT_NUMBER
+        sync: false
       # Vercel domain, the only production origin allowed by CORS
       - key: FRONTEND_ORIGIN
         sync: false

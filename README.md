@@ -181,7 +181,7 @@ La columna `users.email` quedó opcional y oculta, solo para no perder datos de 
 | Archivos | Supabase Storage privado (en local, la carpeta `uploads/`) |
 | Mensajes | WhatsApp con enlaces `wa.me` (plantillas editables en Ajustes; sin correo ni API de pago) |
 | ML | scikit-learn 1.9.1 (regresión logística) y joblib |
-| Pruebas | pytest (166) y Vitest (40) |
+| Pruebas | pytest (181), Vitest (41) y flutter test (en GitHub Actions) |
 | Despliegue | Vercel (web), Render (API), Supabase (datos y archivos) |
 
 ## Patrones de diseño y POO
@@ -219,7 +219,10 @@ La columna `users.email` quedó opcional y oculta, solo para no perder datos de 
   | Iniciar sesión | 5 intentos fallidos en 15 min (cuenta cualquier forma de escribir el número) | 20 en 15 min |
   | Registro | — | 10 por hora |
 
-- **Sin correo, recuperar la contraseña:** "¿Olvidaste tu contraseña?" abre el WhatsApp del club. Un admin pulsa
+- **Recuperar la contraseña con el bot de WhatsApp (opcional):** el usuario envía `RECUPERAR <código>` al bot desde su
+  propio WhatsApp. El webhook valida la firma de Meta y que el remitente sea el celular de la cuenta; la web o la app
+  reciben un token de un solo uso. El bot no envía mensajes (gratis). Guía: [docs/WHATSAPP_BOT.md](docs/WHATSAPP_BOT.md).
+- **Sin bot, recuperar la contraseña:** "¿Olvidaste tu contraseña?" abre el WhatsApp del club. Un admin pulsa
   **Generar clave temporal** (clave aleatoria de 10 caracteres, `must_change_password=true`) y se la envía por WhatsApp con
   el mensaje listo. La clave nueva se pide al entrar.
 
@@ -256,6 +259,9 @@ tienen la forma `{"detail": "texto en español"}`.
 | GET | `/health` | Estado del servidor |
 | POST | `/auth/register` | Registro del padre con uno o varios hijos (una transacción). Su usuario es el celular del acudiente |
 | POST | `/auth/login` | Iniciar sesión con `phone` (cualquier formato: `321 854 3957`, `+57…`) y contraseña |
+| GET | `/auth/password/methods` | Si el bot de WhatsApp está activo |
+| POST | `/auth/password/whatsapp-start`, `/whatsapp-status`, `/whatsapp-reset` | Recuperación verificada por WhatsApp (código, consulta cada 3 s y nueva contraseña) |
+| GET / POST | `/webhooks/whatsapp` | Webhook de la WhatsApp Cloud API (verificación y mensajes firmados) |
 </details>
 
 <details>
@@ -432,6 +438,10 @@ npm start
     ella el servidor no arranca)
   - `FRONTEND_ORIGIN` (URL de Vercel sin `/` al final)
   - `SUPABASE_URL`, `SUPABASE_SERVICE_KEY` y `STORAGE_BACKEND=supabase`
+  - Opcionales (bot de recuperación): `WHATSAPP_VERIFY_TOKEN`, `WHATSAPP_APP_SECRET` y `WHATSAPP_BOT_NUMBER`
+    ([docs/WHATSAPP_BOT.md](docs/WHATSAPP_BOT.md))
+- **Si un admin no puede entrar:** desde tu PC, con la `DATABASE_URL` de producción:
+  `python -m scripts.reset_admin` (pide el celular y la contraseña nueva sin mostrarla).
 - Cada push a `main` despliega solo.
 - **Datos iniciales** (sedes, categorías y horarios; sin cuentas de prueba): ejecuta `python seed.py` una vez desde tu PC, con
   `ENVIRONMENT=production` y la `DATABASE_URL` del Session pooler en el `.env`.
@@ -502,9 +512,9 @@ Estima qué deportistas **aprobados** podrían abandonar el club, para que el ad
 ## Calidad
 
 - **Pruebas:**
-  - **Backend (pytest, 166):** registro e ingreso por celular, claves temporales, recordatorios y mensajes de WhatsApp, roles, aislamiento entre familias, pagos, asistencia por turno, riesgo, límite de
+  - **Backend (pytest, 181):** recuperación por WhatsApp (firma, remitente, código de un solo uso), acceso del admin, registro e ingreso por celular, claves temporales, recordatorios y mensajes de WhatsApp, roles, aislamiento entre familias, pagos, asistencia por turno, riesgo, límite de
     intentos, validación de archivos, encabezados y CORS, más una prueba automática por cada ruta privada.
-  - **Frontend (Vitest, 40):** formularios, guards, interceptor, paneles, riesgo, recordatorios y enlaces de WhatsApp.
+  - **Frontend (Vitest, 41):** recuperación por WhatsApp con consulta cada 3 s, formularios, guards, interceptor, paneles, riesgo, recordatorios y enlaces de WhatsApp.
 - **Accesibilidad:** las 23 páginas se revisaron con axe-core a 360, 768 y 1280 px. Tienen 0 violaciones, sin scroll
   horizontal, con etiquetas en todos los campos, foco visible, navegación con teclado y enlace "Saltar al contenido".
 - **Lighthouse en producción:** ver la tabla en [docs/SUSTENTACION.md](docs/SUSTENTACION.md#lighthouse).

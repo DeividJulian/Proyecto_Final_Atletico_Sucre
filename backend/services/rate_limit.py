@@ -34,6 +34,11 @@ class Rule:
 LOGIN_BY_PHONE = Rule("login-phone", limit=5, window_seconds=15 * 60)
 LOGIN_BY_IP = Rule("login-ip", limit=20, window_seconds=15 * 60)
 REGISTER_BY_IP = Rule("register-ip", limit=10, window_seconds=60 * 60)
+# Password recovery verified by WhatsApp
+RECOVERY_START_BY_PHONE = Rule("recovery-start-phone", limit=3, window_seconds=60 * 60)
+RECOVERY_START_BY_IP = Rule("recovery-start-ip", limit=10, window_seconds=60 * 60)
+RECOVERY_STATUS_BY_IP = Rule("recovery-status-ip", limit=400, window_seconds=15 * 60)  # polling every 3 s
+RECOVERY_RESET_BY_IP = Rule("recovery-reset-ip", limit=10, window_seconds=15 * 60)
 
 
 def _wait_text(seconds: int) -> str:

@@ -438,3 +438,23 @@ class ReminderLog(Base):
     sent_on: Mapped[date] = mapped_column(Date, nullable=False)
     sent_by_id: Mapped[int | None] = mapped_column(ForeignKey(USERS_ID, ondelete=SET_NULL))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+
+class PasswordRecovery(Base):
+    """Password recovery verified by WhatsApp: the user sends "RECUPERAR <code>" to the club's bot from the
+    account's own number. Codes and tokens are stored only as hashes."""
+    __tablename__ = "password_recoveries"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    # Null when the phone has no account: the answer looks the same, but it can never be verified
+    user_id: Mapped[int | None] = mapped_column(ForeignKey(USERS_ID, ondelete=CASCADE), index=True)
+    request_hash: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)  # sha256 of the polling id
+    code_hash: Mapped[str] = mapped_column(String(64), index=True, nullable=False)  # HMAC of the 6 digits
+    token_hash: Mapped[str | None] = mapped_column(String(64), unique=True)  # sha256 of the one-time reset token
+    status: Mapped[str] = mapped_column(String(20), default="pending", nullable=False)
+    failed_attempts: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    token_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)

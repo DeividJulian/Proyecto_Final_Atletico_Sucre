@@ -126,4 +126,44 @@ void main() {
       expect(await tokens.read(), isNull);
     });
   });
+
+  group('password recovery by WhatsApp', () {
+    test('methods, start, status (token once) and reset', () async {
+      final calls = <String>[];
+      final api = ApiClient(MemoryTokenStorage(), baseUrl: _base, client: MockClient((request) async {
+        calls.add('${request.method} ${request.url.path}');
+        switch (request.url.path) {
+          case '/auth/password/methods':
+            return _json({'whatsapp_bot': true});
+          case '/auth/password/whatsapp-start':
+            expect(jsonDecode(request.body), {'phone': '310 100 0001'});
+            return _json({
+              'request_id': 'req-123456789', 'code': '482913', 'expires_in': 600,
+              'whatsapp_url': 'https://wa.me/573001112233?text=RECUPERAR%20482913',
+            });
+          case '/auth/password/whatsapp-status':
+            expect(jsonDecode(request.body), {'request_id': 'req-123456789'});
+            return _json({'status': 'verified', 'reset_token': 'token-unico-0123456789'});
+          default:
+            expect(jsonDecode(request.body), {'reset_token': 'token-unico-0123456789', 'new_password': 'NuevaClave2027'});
+            return _json({'detail': 'Contraseña actualizada.'});
+        }
+      }));
+      final repository = AuthRepository(api, MemoryTokenStorage());
+
+      expect(await repository.recoveryByWhatsAppEnabled(), isTrue);
+      final started = await repository.recoveryStart(' 310 100 0001 ');
+      expect(started.code, '482913');
+      expect(started.whatsappUrl, contains('RECUPERAR%20482913'));
+      final status = await repository.recoveryStatus(started.requestId);
+      expect(status.isVerified, isTrue);
+      await repository.recoveryReset(status.resetToken!, 'NuevaClave2027');
+      expect(calls.last, 'POST /auth/password/whatsapp-reset');
+    });
+
+    test('expired or used codes finish the waiting', () {
+      expect(const RecoveryStatus('expired', null).isFinished, isTrue);
+      expect(const RecoveryStatus('pending', null).isVerified, isFalse);
+    });
+  });
 }

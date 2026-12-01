@@ -223,6 +223,35 @@ class LoginIn(BaseModel):
     password: str = Field(min_length=1, max_length=128)
 
 
+class RecoveryMethodsOut(BaseModel):
+    whatsapp_bot: bool = Field(description="True si la verificación por WhatsApp está configurada en el servidor")
+
+
+class RecoveryStartIn(BaseModel):
+    phone: LoginPhone
+
+
+class RecoveryStartOut(BaseModel):
+    request_id: str = Field(description="Identificador para consultar el estado (no es el código)")
+    code: str
+    whatsapp_url: str = Field(description="wa.me del bot con el texto RECUPERAR <código>")
+    expires_in: int = Field(description="Segundos de vigencia del código")
+
+
+class RecoveryStatusIn(BaseModel):
+    request_id: Annotated[str, StringConstraints(min_length=10, max_length=100)]
+
+
+class RecoveryStatusOut(BaseModel):
+    status: str = Field(description="pending | verified | used | expired")
+    reset_token: str | None = Field(default=None, description="Solo una vez, cuando status = verified")
+
+
+class RecoveryResetIn(BaseModel):
+    reset_token: Annotated[str, StringConstraints(min_length=20, max_length=100)]
+    new_password: Password
+
+
 class ChangePasswordIn(BaseModel):
     current_password: str = Field(min_length=1, max_length=128)
     new_password: Password

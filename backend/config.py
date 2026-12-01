@@ -2,6 +2,7 @@
 import hashlib
 import logging
 import os
+import re
 from urllib.parse import urlsplit
 
 from dotenv import load_dotenv
@@ -111,3 +112,13 @@ SUPABASE_URL = _origin(os.getenv("SUPABASE_URL", ""))
 SUPABASE_SERVICE_KEY = os.getenv("SUPABASE_SERVICE_KEY", "")
 SUPABASE_BUCKET = os.getenv("SUPABASE_BUCKET", "atletico-sucre")
 MAX_UPLOAD_MB = float(os.getenv("MAX_UPLOAD_MB", "5"))
+
+# Password recovery verified by WhatsApp (WhatsApp Cloud API webhook; the bot never sends messages).
+# All three are needed; without them the platform keeps the temporary password method (admin + wa.me).
+WHATSAPP_VERIFY_TOKEN = os.getenv("WHATSAPP_VERIFY_TOKEN", "").strip()
+WHATSAPP_APP_SECRET = os.getenv("WHATSAPP_APP_SECRET", "").strip()
+WHATSAPP_BOT_NUMBER = re.sub(r"\D", "", os.getenv("WHATSAPP_BOT_NUMBER", ""))
+
+
+def whatsapp_bot_enabled() -> bool:
+    return bool(WHATSAPP_VERIFY_TOKEN and WHATSAPP_APP_SECRET and WHATSAPP_BOT_NUMBER)

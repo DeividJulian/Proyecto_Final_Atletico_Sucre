@@ -14,7 +14,7 @@ import config
 import models  # noqa: F401  (registers the tables on Base)
 from database import Base, SessionLocal, engine
 from migrations import apply_migrations
-from routers import admin, auth, catalog_routers, coach, parent, public
+from routers import admin, auth, catalog_routers, coach, parent, public, webhooks
 from schemas import ErrorOut, HealthOut
 from services.admins import ensure_admins
 from services.errors import DomainError
@@ -87,6 +87,7 @@ app.include_router(auth.router, responses=errors(400, 401, 409, 422, 502))
 app.include_router(parent.router, responses=errors(400, 401, 403, 404, 409, 422, 502))
 app.include_router(coach.router, responses=errors(400, 401, 403, 404, 422))
 app.include_router(admin.router, responses=errors(400, 401, 403, 404, 409, 422, 502))
+app.include_router(webhooks.router, responses=errors(401, 403, 404))
 for catalog in catalog_routers:
     app.include_router(catalog, responses=errors(401, 403, 404, 409, 422))
 

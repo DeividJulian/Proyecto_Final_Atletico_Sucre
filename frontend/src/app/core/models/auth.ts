@@ -25,3 +25,18 @@ export interface TokenResponse {
 export interface Message {
   detail: string;
 }
+
+/** POST /auth/password/whatsapp-start */
+export interface RecoveryStart {
+  request_id: string;
+  code: string;
+  /** wa.me/<bot>?text=RECUPERAR <code> */
+  whatsapp_url: string;
+  expires_in: number;
+}
+
+/** POST /auth/password/whatsapp-status: the token comes only once, with status "verified". */
+export interface RecoveryStatus {
+  status: 'pending' | 'verified' | 'used' | 'expired';
+  reset_token: string | null;
+}

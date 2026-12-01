@@ -4,7 +4,7 @@ import { Router } from '@angular/router';
 import { Observable, tap } from 'rxjs';
 
 import { API_URL } from '../config/api-url';
-import { Message, PanelRole, SessionUser, TokenResponse } from '../models/auth';
+import { Message, PanelRole, RecoveryStart, RecoveryStatus, SessionUser, TokenResponse } from '../models/auth';
 import { RegisterInput } from '../models/family';
 
 const TOKEN_KEY = 'atletico.token';
@@ -50,6 +50,27 @@ export class AuthService {
 
   register(data: RegisterInput): Observable<TokenResponse> {
     return this.http.post<TokenResponse>(`${API_URL}/auth/register`, data).pipe(tap((answer) => this.startSession(answer)));
+  }
+
+  // ---------- password recovery verified by WhatsApp (the user writes to the club's bot)
+
+  recoveryMethods(): Observable<{ whatsapp_bot: boolean }> {
+    return this.http.get<{ whatsapp_bot: boolean }>(`${API_URL}/auth/password/methods`);
+  }
+
+  recoveryStart(phone: string): Observable<RecoveryStart> {
+    return this.http.post<RecoveryStart>(`${API_URL}/auth/password/whatsapp-start`, { phone: phone.trim() });
+  }
+
+  recoveryStatus(requestId: string): Observable<RecoveryStatus> {
+    return this.http.post<RecoveryStatus>(`${API_URL}/auth/password/whatsapp-status`, { request_id: requestId });
+  }
+
+  recoveryReset(resetToken: string, newPassword: string): Observable<Message> {
+    return this.http.post<Message>(`${API_URL}/auth/password/whatsapp-reset`, {
+      reset_token: resetToken,
+      new_password: newPassword,
+    });
   }
 
   changePassword(currentPassword: string, newPassword: string): Observable<Message> {
