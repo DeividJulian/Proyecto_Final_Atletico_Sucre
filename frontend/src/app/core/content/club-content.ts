@@ -72,10 +72,11 @@ export const UNIFORMS: Uniform[] = [
 ];
 
 export const ANDROID_STEPS = [
-  'Toca "Descargar APK" desde tu celular Android (o escanea el código QR).',
-  'Abre el archivo descargado. Si Android lo bloquea, toca "Configuración".',
-  'Activa "Permitir de esta fuente" (orígenes desconocidos) para tu navegador.',
-  'Vuelve atrás, toca "Instalar" y abre la app con tu celular y contraseña.',
+  'Desde tu celular Android toca "Descargar APK para Android", o escanea el código QR con la cámara.',
+  'Abre el archivo descargado (atletico-sucre-….apk) desde la notificación o desde la carpeta Descargas.',
+  'Si aparece "Por tu seguridad, no se pueden instalar apps desconocidas de esta fuente", toca "Configuración" y activa "Permitir de esta fuente" para tu navegador (por ejemplo Chrome).',
+  'Vuelve atrás y toca "Instalar". Si Play Protect pregunta, elige "Instalar de todas formas": la app es del club y no pide permisos especiales.',
+  'Abre "Atlético Sucre" y entra con tu celular (WhatsApp) y tu contraseña.',
 ];
 
 export interface NavLink {
