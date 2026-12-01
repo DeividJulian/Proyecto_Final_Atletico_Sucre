@@ -85,6 +85,38 @@ jobs:
       - name: Pruebas
         run: flutter test
 
+      - name: Espejo de Maven Central (solo en CI)
+        shell: bash
+        run: |
+          # Maven Central answers 429 (too many requests) to GitHub's shared runners. This init script, which only
+          # exists on the CI machine, downloads the same artifacts from Google's official mirror of Maven Central.
+          mkdir -p ~/.gradle/init.d
+          cat > ~/.gradle/init.d/maven-central-mirror.gradle <<'GRADLE'
+          def mirrorUrl = 'https://maven-central.storage-download.googleapis.com/maven2/'
+          def central = ['https://repo.maven.apache.org/maven2', 'https://repo1.maven.org/maven2']
+          def useMirror = { repos ->
+              repos.configureEach { repo ->
+                  if (repo instanceof MavenArtifactRepository && central.any { repo.url.toString().startsWith(it) }) {
+                      repo.url = mirrorUrl
+                  }
+              }
+          }
+          beforeSettings { settings ->
+              def repos = settings.pluginManagement.repositories
+              def mirror = repos.maven { url = mirrorUrl; name = 'MavenCentralMirror' }
+              repos.remove(mirror)
+              repos.addFirst(mirror)
+              useMirror(repos)
+              useMirror(settings.dependencyResolutionManagement.repositories)
+          }
+          allprojects {
+              useMirror(buildscript.repositories)
+              useMirror(repositories)
+          }
+          GRADLE
+          sed -i 's/^          //' ~/.gradle/init.d/maven-central-mirror.gradle
+          cat ~/.gradle/init.d/maven-central-mirror.gradle
+
       - name: Ícono con el escudo
         run: dart run flutter_launcher_icons
 
