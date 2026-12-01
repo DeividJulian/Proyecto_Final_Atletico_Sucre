@@ -3,9 +3,15 @@
 Plataforma web de la escuela de fútbol **Club Atlético Sucre**, "Embajadores del Sur" (Ipiales, Nariño), con:
 - **Sitio público** con la información del club: categorías, horarios, sedes, cuerpo técnico, costos, galería y contacto.
 - **Registro en línea** del padre de familia con uno o varios hijos. Cada inscripción queda pendiente hasta que la aprueba un administrador.
-- **Panel del padre:** ficha y horario de cada hijo, asistencia, pagos con comprobante, observaciones del profesor y avisos.
+- **Todo por WhatsApp, sin correo:** cada cuenta entra con su **celular (WhatsApp) y contraseña**. Las inscripciones, los
+  recordatorios de pago, los comprobantes, los avisos y la recuperación de contraseña van por enlaces `wa.me` con el mensaje
+  listo (sin API de pago).
+- **Panel del padre:** ficha y horario de cada hijo, asistencia, pagos ("Enviar comprobante por WhatsApp" o subirlo en la web),
+  observaciones del profesor y avisos.
 - **Panel del profesor:** planilla de asistencia por entrenamiento, fichas con datos de salud y emergencia, dorsal y posición, observaciones y avisos.
-- **Panel del administrador:** inscripciones, deportistas, pagos y mora, profesores, categorías y horarios, noticias, galería, ajustes y **riesgo de deserción** (modelo de aprendizaje automático).
+- **Panel del administrador:** inscripciones (con "Avisar por WhatsApp"), deportistas, pagos, **recordatorios por WhatsApp**,
+  profesores, claves temporales, categorías y horarios, noticias, galería, ajustes con las plantillas de los mensajes y
+  **riesgo de deserción** (modelo de aprendizaje automático).
 - **App móvil Flutter:** **pendiente** (Fase 7 en pausa).
 
 > "Importa más el cómo se gana que el resultado."
@@ -48,7 +54,7 @@ flowchart LR
         ST[["Storage privado<br/>fotos y comprobantes"]]
     end
 
-    BREVO["Brevo<br/>correo (códigos de recuperación)"]
+    WA["WhatsApp<br/>enlaces wa.me (sin API)"]
 
     V & P & C & A -->|HTTPS| W
     W -->|"REST + JWT (CORS solo Vercel y localhost:4200)"| API
@@ -56,7 +62,7 @@ flowchart LR
     API -->|"service key (solo servidor)"| ST
     API -.->|URL firmada, 307| W
     API --> ML
-    API --> BREVO
+    W -.->|"abre el chat con el mensaje listo"| WA
 ```
 
 - **El navegador nunca habla con Supabase directamente.** Las fotos y los comprobantes se piden a la API: esta verifica
@@ -70,7 +76,7 @@ flowchart LR
 erDiagram
     users ||--o| guardians : "perfil de padre"
     users ||--o| coaches : "perfil de profesor"
-    users ||--o{ one_time_codes : "códigos de recuperación"
+    players ||--o{ reminder_logs : "recordatorios enviados"
     guardians ||--|{ players : "acudiente de"
     guardians ||--o{ data_consents : "autoriza (Ley 1581)"
     coaches ||--o{ categories : "dirige"
@@ -87,7 +93,7 @@ erDiagram
 
     users {
         int id PK
-        string email UK
+        string phone UK "+57XXXXXXXXXX: usuario para ingresar"
         string password_hash "bcrypt"
         enum role "parent | coach"
         bool is_admin "solo si role = coach (CHECK)"
@@ -160,7 +166,8 @@ erDiagram
 ```
 
 Otras tablas: `club_settings` (tarifas, día de pago, Nequi, WhatsApp, política de datos), `venues`, `gallery_items`,
-`news`, `announcements`, `performance_notes`, `one_time_codes` (código de recuperación guardado como HMAC) y `app_releases`.
+`news`, `announcements`, `performance_notes`, `reminder_logs` (recordatorios marcados como "enviado hoy") y `app_releases`.
+La columna `users.email` quedó opcional y oculta, solo para no perder datos de las cuentas antiguas.
 
 ## Stack
 
@@ -170,9 +177,9 @@ Otras tablas: `club_settings` (tarifas, día de pago, Nequi, WhatsApp, política
 | Backend | FastAPI, SQLAlchemy 2, Pydantic 2 (mensajes de validación en español), PyJWT, bcrypt, httpx |
 | Base de datos | PostgreSQL (Supabase) por psycopg3; SQLite en desarrollo y pruebas |
 | Archivos | Supabase Storage privado (en local, la carpeta `uploads/`) |
-| Correo | Brevo (en local se imprime en consola) |
+| Mensajes | WhatsApp con enlaces `wa.me` (plantillas editables en Ajustes; sin correo ni API de pago) |
 | ML | scikit-learn 1.9.1 (regresión logística) y joblib |
-| Pruebas | pytest (147) y Vitest (36) |
+| Pruebas | pytest (166) y Vitest (40) |
 | Despliegue | Vercel (web), Render (API), Supabase (datos y archivos) |
 
 ## Patrones de diseño y POO
@@ -181,11 +188,12 @@ Otras tablas: `club_settings` (tarifas, día de pago, Nequi, WhatsApp, política
 |---|---|---|
 | **Repository** | [backend/repositories/base.py](backend/repositories/base.py) (`AbstractRepository` → `SqlAlchemyRepository`), [people.py](backend/repositories/people.py), [catalog.py](backend/repositories/catalog.py), [tracking.py](backend/repositories/tracking.py) | Los servicios no escriben SQL; se puede cambiar la base o probar sin tocarlos |
 | **Service Layer** | [backend/services/](backend/services/) (`AuthService`, `EnrollmentService`, `PaymentService`, `CoachingService`, `FamilyService`, `RiskService`…) | Las reglas del club viven en un solo lugar; los routers solo traducen HTTP |
-| **Dependency Injection** | [backend/dependencies.py](backend/dependencies.py) con `Depends(...)` | Cada servicio recibe su sesión, estrategia, correo y almacenamiento; las pruebas los reemplazan |
+| **Dependency Injection** | [backend/dependencies.py](backend/dependencies.py) con `Depends(...)` | Cada servicio recibe su sesión, estrategia y almacenamiento; las pruebas los reemplazan |
 | **Strategy** | [services/category_strategy.py](backend/services/category_strategy.py) (`BirthYearRangeStrategy`, `AgeAtCutoffStrategy`), [services/payment_status.py](backend/services/payment_status.py) (`MonthlyDueDayPolicy`), [ml/predictor.py](backend/ml/predictor.py) | Cambiar la regla de categoría, de "al día" o el modelo de riesgo agregando una clase |
-| **Factory** | [services/mailer.py](backend/services/mailer.py) `get_mailer()`, [services/storage.py](backend/services/storage.py) `get_storage()`, `PlayerFactory` en [services/auth.py](backend/services/auth.py), `crud_router()` en [routers/crud.py](backend/routers/crud.py); en el frontend [shared/crud/](frontend/src/app/shared/crud/) | Crear el objeto correcto según la configuración y generar los CRUD con un solo molde |
+| **Factory** | [services/storage.py](backend/services/storage.py) `get_storage()`, `PlayerFactory` en [services/auth.py](backend/services/auth.py), `crud_router()` en [routers/crud.py](backend/routers/crud.py); en el frontend [shared/crud/](frontend/src/app/shared/crud/) | Crear el objeto correcto según la configuración y generar los CRUD con un solo molde |
 | **Policy** | [backend/policies/ownership.py](backend/policies/ownership.py) (`AccessPolicy`) | En **cada** endpoint verifica que el deportista sea del padre o de una categoría del profesor; si no, 404 |
 | **Unit of Work** | `AuthService.register_parent` en [services/auth.py](backend/services/auth.py) | El acudiente, sus hijos y las autorizaciones se guardan completos o no se guarda nada |
+| **Template Method** | [services/messages.py](backend/services/messages.py) (`render`, `template_for`) | Los mensajes de WhatsApp tienen una plantilla editable en Ajustes y cada caso la llena con sus datos; una llave desconocida no rompe nada |
 | **Singleton (diferido)** | `RiskModel.get()` en [ml/predictor.py](backend/ml/predictor.py) | El modelo se carga una sola vez, y solo la primera vez que se usa |
 | **Guard / Interceptor** | [frontend/src/app/core/auth/](frontend/src/app/core/auth/) (`roleGuard`, `authInterceptor`) | Rutas por rol en el frontend; el JWT viaja solo hacia la API |
 
@@ -193,23 +201,25 @@ Otras tablas: `club_settings` (tarifas, día de pago, Nequi, WhatsApp, política
 - **Herencia:** los repositorios heredan de `SqlAlchemyRepository`, los errores de dominio de `DomainError` y los modelos de `Base`.
 - **Polimorfismo:** `CategoryStrategy`, `Mailer` y `Storage` son interfaces con varias implementaciones intercambiables.
 - **Encapsulamiento:** las reglas viven dentro de los servicios.
-- **Abstracción:** los servicios dependen de interfaces, no de Supabase ni de Brevo.
+- **Abstracción:** los servicios dependen de interfaces, no de Supabase.
 
 ## Seguridad
 
 - **Contraseñas** con bcrypt. **Sesión** con JWT HS256 de 8 horas. El primer ingreso de un admin obliga a cambiar la contraseña.
-- **Roles:** `parent` y `coach`, más `is_admin`. Máximo 2 administradores, creados solo desde `ADMIN_EMAILS`. Un CHECK de la
+- **Roles:** `parent` y `coach`, más `is_admin`. Máximo 2 administradores, creados solo desde `ADMIN_PHONES`. Un CHECK de la
   base impide que un padre sea admin.
 - **Propiedad de los datos:** `AccessPolicy` responde **404, no 403**, cuando un padre pide un hijo ajeno, para no revelar
   que el registro existe. Las pruebas recorren **todas** las rutas privadas sin sesión (401) y con el rol equivocado (403).
 - **Límite de intentos** ([services/rate_limit.py](backend/services/rate_limit.py)), con respuesta 429, mensaje en español y `Retry-After`:
 
-  | Acción | Límite por correo | Límite por IP |
+  | Acción | Límite por celular | Límite por IP |
   |---|---|---|
-  | Iniciar sesión | 5 intentos fallidos en 15 min | 20 en 15 min |
-  | Pedir código de recuperación | 3 por hora | 10 por hora |
-  | Código de recuperación | 5 intentos por código | 10 fallidos en 15 min |
+  | Iniciar sesión | 5 intentos fallidos en 15 min (cuenta cualquier forma de escribir el número) | 20 en 15 min |
   | Registro | — | 10 por hora |
+
+- **Sin correo, recuperar la contraseña:** "¿Olvidaste tu contraseña?" abre el WhatsApp del club. Un admin pulsa
+  **Generar clave temporal** (clave aleatoria de 10 caracteres, `must_change_password=true`) y se la envía por WhatsApp con
+  el mensaje listo. La clave nueva se pide al entrar.
 
 - **Archivos:** solo JPG, PNG o WEBP de hasta 5 MB. Se verifica la firma real de los bytes, no solo el tipo declarado, y se
   guardan con un nombre UUID generado en el servidor (el nombre del usuario se ignora). Se sirven solo después de verificar
@@ -242,9 +252,8 @@ tienen la forma `{"detail": "texto en español"}`.
 | GET | `/public/news`, `/public/news/{slug}`, `/public/gallery` | Noticias y galería |
 | GET | `/app-release` | Versión actual del APK (`null` mientras no haya) |
 | GET | `/health` | Estado del servidor |
-| POST | `/auth/register` | Registro del padre con uno o varios hijos (una transacción) |
-| POST | `/auth/login` | Iniciar sesión (cualquier rol) |
-| POST | `/auth/password/forgot`, `/auth/password/reset` | Recuperar la contraseña con un código de 6 dígitos por correo |
+| POST | `/auth/register` | Registro del padre con uno o varios hijos (una transacción). Su usuario es el celular del acudiente |
+| POST | `/auth/login` | Iniciar sesión con `phone` (cualquier formato: `321 854 3957`, `+57…`) y contraseña |
 </details>
 
 <details>
@@ -296,32 +305,38 @@ tienen la forma `{"detail": "texto en español"}`.
 | GET | `/admin/risk` | Riesgo de deserción (modelo de demostración) |
 | GET | `/admin/enrollments` | Inscripciones por estado |
 | POST | `/admin/enrollments/{id}/approve`, `/reject` | Aprobar (categoría y cuota) o rechazar con motivo |
+| GET | `/admin/enrollments/{id}/whatsapp` | Mensaje y enlace `wa.me` para avisar a la familia |
+| GET | `/admin/reminders` | Recordatorios por WhatsApp: por vencer (3 días antes), vencidos y comprobantes rechazados |
+| POST | `/admin/reminders/sent` | Marcar un recordatorio como "enviado hoy" |
+| POST | `/admin/users/{id}/temporary-password` | Clave temporal para un padre o profesor, con el enlace de WhatsApp para enviarla |
 | GET / PUT | `/admin/players`, `/admin/players/{id}` | Buscar y editar deportistas |
 | GET | `/admin/guardians` | Buscar acudientes |
 | GET / POST / PUT | `/admin/coaches`, `/admin/coaches/{id}` | Perfiles de profesores |
-| POST | `/admin/coaches/{id}/account`, `/account/active` | Crear la cuenta del profesor / activarla o desactivarla |
-| GET / POST | `/admin/payments` | Pagos con filtros / registrar efectivo |
+| POST | `/admin/coaches/{id}/account`, `/account/active` | Crear la cuenta del profesor (celular + contraseña) / activarla o desactivarla |
+| PUT | `/admin/coaches/{id}/account/phone` | Cambiar el celular con el que entra el profesor |
+| GET / POST | `/admin/payments` | Pagos con filtros / registrar un pago recibido por WhatsApp (Nequi) o en efectivo |
 | POST | `/admin/payments/{id}/verify`, `/reject` | Verificar o rechazar un pago reportado |
 | GET | `/admin/payments/{id}/receipt`, `/admin/payments/overdue`, `/admin/payments/export.csv` | Comprobante, mora con WhatsApp y exportar a Excel |
 | CRUD | `/admin/news`, `/admin/gallery`, `/admin/venues`, `/admin/categories`, `/admin/training-sessions` | Contenido y catálogo |
 | GET / POST | `/admin/app-releases`, `/admin/app-releases/{id}/current` | Versiones del APK |
-| GET / PUT | `/admin/settings` | Tarifas, día de pago, Nequi, WhatsApp y política de datos |
+| GET / PUT | `/admin/settings` | Tarifas, día de pago, Nequi, WhatsApp, política de datos y plantillas de los mensajes |
 </details>
 
 ## Cuentas de prueba
 
 **Solo existen en desarrollo** (`ENVIRONMENT=development`): las crea `python seed.py` en tu PC. En producción el seed no crea
-cuentas de prueba. **Este README no tiene contraseñas:** están solo en tu `.env`.
+cuentas de prueba. Todas entran con **celular + contraseña**; los números son de ejemplo (no son líneas reales).
+**Este README no tiene contraseñas:** están solo en tu `.env`.
 
-| Rol | Correo | Contraseña | Qué tiene |
+| Rol | Celular para ingresar | Contraseña | Qué tiene |
 |---|---|---|---|
-| Profesor | `profesor@atleticosucre.test` | la de `SEED_PASSWORD` | Categorías 2014-2015 y 2016-2017 |
-| Padre 1 | `padre@atleticosucre.test` | la de `SEED_PASSWORD` | Mateo (2015, aprobado, buena asistencia) y Sofía (2017, Femenino, pendiente) |
-| Padre 2 | `padre2@atleticosucre.test` | la de `SEED_PASSWORD` | Samuel (2014, aprobado, muchas faltas y un pago rechazado: riesgo alto). Sirve para probar que un padre no ve los hijos de otro |
-| Admins | los correos de `ADMIN_EMAILS` | `ADMIN_PASSWORD_INICIAL` (en desarrollo, si está vacía, `SEED_PASSWORD`) | Se pide cambiarla en el primer ingreso |
+| Profesor | `300 000 0010` | la de `SEED_PASSWORD` | Categorías 2014-2015 y 2016-2017 |
+| Padre 1 | `300 000 0001` | la de `SEED_PASSWORD` | Mateo (2015, aprobado, buena asistencia) y Sofía (2017, Femenino, pendiente) |
+| Padre 2 | `300 000 0002` | la de `SEED_PASSWORD` | Samuel (2014, aprobado hace 2 meses: aparece en **Recordatorios** con meses vencidos y un comprobante rechazado, y en riesgo alto). Sirve para probar que un padre no ve los hijos de otro |
+| Admins | los celulares de `ADMIN_PHONES` | `ADMIN_PASSWORD_INICIAL` (en desarrollo, si está vacía, `SEED_PASSWORD`) | Se pide cambiarla en el primer ingreso |
 
-En **producción** el administrador entra con su correo de `ADMIN_EMAILS` y su propia contraseña. Para una demostración se crea
-un profesor desde **Admin → Profesores → Crear cuenta** y un padre desde **Inscribe a tu hijo**.
+En **producción** el administrador entra con su celular de `ADMIN_PHONES` y su propia contraseña. Para una demostración se
+crea un profesor desde **Admin → Profesores → Crear cuenta** y un padre desde **Inscribe a tu hijo**.
 
 ## Cómo correrlo en local (CMD de Windows)
 
@@ -343,8 +358,15 @@ python seed.py
 uvicorn main:app --reload --port 8000
 ```
 
-En `.env` completa al menos `ENVIRONMENT=development`, `ADMIN_EMAILS`, `SEED_PASSWORD` y `SECRET_KEY`. Sin `DATABASE_URL`
+En `.env` completa al menos `ENVIRONMENT=development`, `ADMIN_PHONES`, `SEED_PASSWORD` y `SECRET_KEY`. Sin `DATABASE_URL`
 se usa SQLite local.
+
+> **Si ya tenías la base SQLite de antes del ingreso por celular**, la API se detiene con un mensaje que lo explica.
+> Bórrala y créala de nuevo (son datos de prueba):
+> ```cmd
+> del atletico_sucre.db
+> python seed.py
+> ```
 
 - Estado: http://127.0.0.1:8000/health
 - Documentación: http://127.0.0.1:8000/docs (botón **Authorize**: pega el `access_token` del login)
@@ -379,7 +401,7 @@ npm start
 │   ├── dependencies.py     inyección de dependencias
 │   ├── policies/           AccessPolicy
 │   ├── repositories/       acceso a datos
-│   ├── services/           reglas de negocio, límite de intentos, correo y almacenamiento
+│   ├── services/           reglas de negocio, límite de intentos, mensajes de WhatsApp, recordatorios y almacenamiento
 │   ├── routers/            public, auth, parent (/me), coach, admin, crud
 │   ├── ml/                 modelo de riesgo: features, datos sintéticos, entrenamiento y predicción
 │   ├── seed.py migrations.py
@@ -403,9 +425,9 @@ npm start
   - `DATABASE_URL` (**Session pooler** de Supabase, puerto 5432)
   - `SECRET_KEY`
   - `ENVIRONMENT=production`
-  - `ADMIN_EMAILS` y `ADMIN_PASSWORD_INICIAL` (mínimo 10 caracteres; sin ella el servidor no arranca)
+  - `ADMIN_PHONES` (celulares de los 2 admins, separados por coma) y `ADMIN_PASSWORD_INICIAL` (mínimo 10 caracteres; sin
+    ella el servidor no arranca)
   - `FRONTEND_ORIGIN` (URL de Vercel sin `/` al final)
-  - `BREVO_API_KEY`, `EMAIL_FROM` y `EMAIL_BACKEND=brevo`
   - `SUPABASE_URL`, `SUPABASE_SERVICE_KEY` y `STORAGE_BACKEND=supabase`
 - Cada push a `main` despliega solo.
 - **Datos iniciales** (sedes, categorías y horarios; sin cuentas de prueba): ejecuta `python seed.py` una vez desde tu PC, con
@@ -477,9 +499,9 @@ Estima qué deportistas **aprobados** podrían abandonar el club, para que el ad
 ## Calidad
 
 - **Pruebas:**
-  - **Backend (pytest, 147):** registro, roles, aislamiento entre familias, pagos, asistencia por turno, riesgo, límite de
+  - **Backend (pytest, 166):** registro e ingreso por celular, claves temporales, recordatorios y mensajes de WhatsApp, roles, aislamiento entre familias, pagos, asistencia por turno, riesgo, límite de
     intentos, validación de archivos, encabezados y CORS, más una prueba automática por cada ruta privada.
-  - **Frontend (Vitest, 36):** formularios, guards, interceptor, paneles y riesgo.
+  - **Frontend (Vitest, 40):** formularios, guards, interceptor, paneles, riesgo, recordatorios y enlaces de WhatsApp.
 - **Accesibilidad:** las 23 páginas se revisaron con axe-core a 360, 768 y 1280 px. Tienen 0 violaciones, sin scroll
   horizontal, con etiquetas en todos los campos, foco visible, navegación con teclado y enlace "Saltar al contenido".
 - **Lighthouse en producción:** ver la tabla en [docs/SUSTENTACION.md](docs/SUSTENTACION.md#lighthouse).

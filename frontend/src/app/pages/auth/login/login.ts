@@ -6,6 +6,7 @@ import { AuthService } from '../../../core/auth/auth.service';
 import { apiErrorMessage } from '../../../core/http/api-error';
 import { ConnectionService } from '../../../core/services/connection.service';
 import { FieldError } from '../../../shared/forms/field-error';
+import { colombianPhone } from '../../../shared/forms/validators';
 
 @Component({
   selector: 'app-login',
@@ -16,7 +17,7 @@ import { FieldError } from '../../../shared/forms/field-error';
         <form class="auth-card" [formGroup]="form" (ngSubmit)="submit()" novalidate>
           <p class="eyebrow">Plataforma del club</p>
           <h1>Ingresar</h1>
-          <p class="lead">Padres de familia, profesores y administradores.</p>
+          <p class="lead">Padres de familia, profesores y administradores: entra con tu número de WhatsApp.</p>
 
           @if (error(); as message) {
             <p class="alert" role="alert">{{ message }}</p>
@@ -24,9 +25,9 @@ import { FieldError } from '../../../shared/forms/field-error';
 
           <div class="form-grid login-grid">
             <div class="field field--wide">
-              <label for="email">Correo</label>
-              <input id="email" type="email" formControlName="email" autocomplete="email" inputmode="email" />
-              <app-field-error [control]="form.controls.email" />
+              <label for="phone">Celular (WhatsApp)</label>
+              <input id="phone" type="tel" formControlName="phone" autocomplete="tel-national" inputmode="tel" placeholder="321 854 3957" />
+              <app-field-error [control]="form.controls.phone" />
             </div>
             <div class="field field--wide">
               <label for="password">Contraseña</label>
@@ -72,7 +73,7 @@ export class Login {
   private readonly connection = inject(ConnectionService);
 
   protected readonly form = new FormGroup({
-    email: new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.email] }),
+    phone: new FormControl('', { nonNullable: true, validators: [Validators.required, colombianPhone] }),
     password: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
   });
   protected readonly loading = signal(false);
@@ -92,8 +93,8 @@ export class Login {
       this.error.set('No pudimos conectar con el servidor. Intenta de nuevo en un momento.');
       return;
     }
-    const { email, password } = this.form.getRawValue();
-    this.auth.login(email, password).subscribe({
+    const { phone, password } = this.form.getRawValue();
+    this.auth.login(phone, password).subscribe({
       next: () => {
         const back = this.route.snapshot.queryParamMap.get('volver');
         const target = this.auth.mustChangePassword() ? '/cambiar-clave' : back || this.auth.homeUrl();

@@ -35,6 +35,7 @@ export class AdminLayout {
     { path: '/admin/inscripciones', label: 'Inscripciones' },
     { path: '/admin/deportistas', label: 'Deportistas' },
     { path: '/admin/pagos', label: 'Pagos' },
+    { path: '/admin/recordatorios', label: 'Recordatorios' },
     { path: '/admin/riesgo', label: 'Riesgo de deserción' },
     { path: '/admin/profesores', label: 'Profesores' },
     { path: '/admin/catalogo', label: 'Categorías y horarios' },

@@ -152,6 +152,11 @@ export const routes: Routes = [
         loadComponent: () => import('./pages/admin/risk/admin-risk').then((m) => m.AdminRisk),
       },
       {
+        path: 'recordatorios',
+        title: `Recordatorios por WhatsApp · ${TITLE}`,
+        loadComponent: () => import('./pages/admin/reminders/admin-reminders').then((m) => m.AdminReminders),
+      },
+      {
         path: 'ajustes',
         title: `Ajustes y app · ${TITLE}`,
         loadComponent: () => import('./pages/admin/settings/admin-settings').then((m) => m.AdminSettings),

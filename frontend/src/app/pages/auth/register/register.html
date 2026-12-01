@@ -26,13 +26,12 @@
         <app-guardian-fields [form]="guardian" />
 
         <h2 class="step-title">Tu cuenta</h2>
-        <p class="field-hint step-hint">Con este correo y contraseña entrarás al panel y a la app.</p>
+        <p class="field-hint step-hint">
+          Entrarás al panel y a la app con <strong>tu celular de WhatsApp</strong>
+          @if (guardian.value.phone) { (<strong>{{ guardian.value.phone }}</strong>) }
+          y esta contraseña. Por ese WhatsApp te avisaremos de la inscripción y de los pagos.
+        </p>
         <div class="form-grid" [formGroup]="account">
-          <div class="field field--wide">
-            <label for="r-email">Correo *</label>
-            <input id="r-email" type="email" formControlName="email" autocomplete="email" inputmode="email" />
-            <app-field-error [control]="account.controls.email" />
-          </div>
           <div class="field">
             <label for="r-pass">Contraseña *</label>
             <input id="r-pass" type="password" formControlName="password" autocomplete="new-password" />
@@ -109,7 +108,7 @@
               <div><dt>Documento</dt><dd>{{ guardian.value.document_type }} {{ guardian.value.document_number }}</dd></div>
               <div><dt>Celular</dt><dd>{{ guardian.value.phone }}</dd></div>
               <div><dt>Parentesco</dt><dd>{{ label('relationship', guardian.value.relationship_to_player) }}</dd></div>
-              <div><dt>Correo de la cuenta</dt><dd>{{ account.value.email }}</dd></div>
+              <div><dt>Usuario para ingresar</dt><dd>Tu celular {{ guardian.value.phone }}</dd></div>
             </dl>
           </section>
           @for (form of players.controls; track form; let i = $index) {

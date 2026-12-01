@@ -46,7 +46,7 @@ def test_reject_enrollment(client, family_a, admin_token):
 
 
 def test_parent_schedule_follows_school_shift(client, family_a):
-    token = login(client, "padre.a@test.com", PARENT_PASSWORD)
+    token = login(client, "3101000001", PARENT_PASSWORD)
     child = family_a["players"][0]  # studies in the morning
     schedule = client.get(f"/me/players/{child['id']}", headers=auth(token)).json()["schedule"]
     assert {s["shift"] for s in schedule} == {"afternoon", "all"}
@@ -80,13 +80,13 @@ def test_attendance_flow(client, family_a, admin_token, coach_token):
                      json={"session_date": wrong_day.isoformat(), "records": [{"player_id": child["id"], "status": "present"}]})
     assert bad.status_code == 400
 
-    token = login(client, "padre.a@test.com", PARENT_PASSWORD)
+    token = login(client, "3101000001", PARENT_PASSWORD)
     summary = client.get(f"/me/players/{child['id']}/attendance", headers=auth(token)).json()
     assert summary["total"] == 1 and summary["rate"] == 100.0
 
 
 def test_payment_report_and_verification(client, family_a, admin_token):
-    token = login(client, "padre.a@test.com", PARENT_PASSWORD)
+    token = login(client, "3101000001", PARENT_PASSWORD)
     child = family_a["players"][0]
     client.post(f"/admin/enrollments/{child['id']}/approve", headers=auth(admin_token))
 
@@ -140,7 +140,7 @@ def test_announcements_reach_only_their_category(client, family_a, family_b, adm
     assert created.status_code == 201
     client.post("/coach/announcements", headers=auth(admin_token), json={"title": "Club", "body": "Aviso general"})
 
-    token_a = login(client, "padre.a@test.com", PARENT_PASSWORD)
+    token_a = login(client, "3101000001", PARENT_PASSWORD)
     titles = {a["title"] for a in client.get("/me/announcements", headers=auth(token_a)).json()}
     assert titles == {"Partido", "Club"}
 

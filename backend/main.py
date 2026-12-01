@@ -37,7 +37,7 @@ def init_database() -> None:
     Base.metadata.create_all(bind=engine)
     apply_migrations(engine)
     with SessionLocal() as session:
-        ensure_admins(session)  # the 2 admins from ADMIN_EMAILS
+        ensure_admins(session)  # the 2 admins from ADMIN_PHONES
 
 
 @asynccontextmanager
@@ -54,7 +54,7 @@ ERROR_TEXT = {
     409: "Conflicto con los datos actuales (duplicado, ya aprobado, etc.)",
     422: "Datos de entrada inválidos",
     429: "Demasiados intentos; esperar los minutos que indica el mensaje",
-    502: "Falló un servicio externo (correo o almacenamiento)",
+    502: "Falló un servicio externo (almacenamiento de archivos)",
 }
 
 
@@ -138,7 +138,7 @@ async def log_requests(request: Request, call_next):
 # ---------- uniform errors: always {"detail": "texto en español"}
 
 FIELD_NAMES = {
-    "email": "correo", "password": "contraseña", "new_password": "nueva contraseña", "first_names": "nombres",
+    "phone": "celular", "password": "contraseña", "new_password": "nueva contraseña", "first_names": "nombres",
     "last_names": "apellidos", "document_number": "número de documento", "document_type": "tipo de documento",
     "phone": "celular", "alt_phone": "otro celular", "address": "dirección", "birth_date": "fecha de nacimiento",
     "sex": "sexo", "school_name": "colegio", "school_shift": "jornada escolar", "eps": "EPS",
@@ -184,8 +184,6 @@ def _message(error: dict) -> str:
         "bool_parsing": "{f}: debe ser verdadero o falso.",
         "json_invalid": "El cuerpo de la solicitud no es un JSON válido.",
     }
-    if "email" in kind or (field == "correo" and kind != "missing"):
-        return "El correo no es válido."
     template = templates.get(kind, "{f}: valor inválido.")
     return template.format(f=field or "dato", **{k: v for k, v in ctx.items() if isinstance(v, (str, int, float))})
 

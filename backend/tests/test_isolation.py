@@ -7,8 +7,8 @@ PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 64
 
 
 def test_parent_only_lists_own_children(client, family_a, family_b):
-    token_a = login(client, "padre.a@test.com", PARENT_PASSWORD)
-    token_b = login(client, "padre.b@test.com", PARENT_PASSWORD)
+    token_a = login(client, "3101000001", PARENT_PASSWORD)
+    token_b = login(client, "3101000002", PARENT_PASSWORD)
     ids_a = {p["id"] for p in client.get("/me/players", headers=auth(token_a)).json()}
     ids_b = {p["id"] for p in client.get("/me/players", headers=auth(token_b)).json()}
     assert len(ids_a) == 2 and len(ids_b) == 1
@@ -16,7 +16,7 @@ def test_parent_only_lists_own_children(client, family_a, family_b):
 
 
 def test_parent_can_not_read_or_change_another_child(client, family_a, family_b):
-    token_a = login(client, "padre.a@test.com", PARENT_PASSWORD)
+    token_a = login(client, "3101000001", PARENT_PASSWORD)
     child_of_b = family_b["players"][0]["id"]
 
     for method, path, kwargs in [
@@ -34,12 +34,12 @@ def test_parent_can_not_read_or_change_another_child(client, family_a, family_b)
         assert response.json() == {"detail": "No encontramos ese deportista."}
 
     # And the data of B is untouched
-    token_b = login(client, "padre.b@test.com", PARENT_PASSWORD)
+    token_b = login(client, "3101000002", PARENT_PASSWORD)
     assert client.get(f"/me/players/{child_of_b}", headers=auth(token_b)).json()["health"]["eps"] == "Nueva EPS"
 
 
 def test_parent_can_not_report_payment_for_another_child(client, family_a, family_b):
-    token_a = login(client, "padre.a@test.com", PARENT_PASSWORD)
+    token_a = login(client, "3101000001", PARENT_PASSWORD)
     child_of_b = family_b["players"][0]["id"]
     response = client.post(
         f"/me/players/{child_of_b}/payments",
@@ -50,7 +50,7 @@ def test_parent_can_not_report_payment_for_another_child(client, family_a, famil
 
 
 def test_parent_can_not_see_another_receipt(client, family_a, family_b):
-    token_b = login(client, "padre.b@test.com", PARENT_PASSWORD)
+    token_b = login(client, "3101000002", PARENT_PASSWORD)
     child_of_b = family_b["players"][0]["id"]
     payment = client.post(
         f"/me/players/{child_of_b}/payments",
@@ -62,12 +62,12 @@ def test_parent_can_not_see_another_receipt(client, family_a, family_b):
     payment_id = payment.json()["id"]
 
     assert client.get(f"/me/payments/{payment_id}/receipt", headers=auth(token_b)).status_code == 200
-    token_a = login(client, "padre.a@test.com", PARENT_PASSWORD)
+    token_a = login(client, "3101000001", PARENT_PASSWORD)
     assert client.get(f"/me/payments/{payment_id}/receipt", headers=auth(token_a)).status_code == 404
 
 
 def test_parent_owns_photo_upload(client, family_a):
-    token = login(client, "padre.a@test.com", PARENT_PASSWORD)
+    token = login(client, "3101000001", PARENT_PASSWORD)
     child = family_a["players"][0]["id"]
     uploaded = client.post(
         f"/me/players/{child}/photo", headers=auth(token), files={"photo": ("f.png", io.BytesIO(PNG), "image/png")}
@@ -82,7 +82,7 @@ def test_parent_owns_photo_upload(client, family_a):
 
 
 def test_parent_can_not_edit_sports_fields(client, family_a):
-    token = login(client, "padre.a@test.com", PARENT_PASSWORD)
+    token = login(client, "3101000001", PARENT_PASSWORD)
     child = family_a["players"][0]["id"]
     response = client.put(f"/me/players/{child}", headers=auth(token), json={"jersey_number": 10, "eps": "Sanitas"})
     assert response.status_code == 200

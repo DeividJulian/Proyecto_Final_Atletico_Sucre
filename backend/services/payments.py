@@ -33,10 +33,10 @@ class PaymentService:
 
     # ---------- account
 
-    def account(self, player: Player, year: int | None = None) -> AccountStatusOut:
-        year = year or date.today().year
+    def account(self, player: Player, year: int | None = None, today: date | None = None) -> AccountStatusOut:
+        year = year or (today or date.today()).year
         payments = self.payments.list_by_player(player.id)
-        state = self._status_strategy().account(player, payments, year)
+        state = self._status_strategy().account(player, payments, year, today)
         return AccountStatusOut(
             player_id=player.id,
             is_up_to_date=state.is_up_to_date,

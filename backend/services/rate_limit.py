@@ -1,7 +1,7 @@
-"""Attempt limits for login and password recovery (brute force and email flooding protection).
+"""Attempt limits for login and registration (brute force protection).
 
 Sliding window kept in memory: Render runs a single instance of the API, so memory is enough and needs no Redis.
-Each rule counts attempts per key (client IP and email). When a key passes its limit, the request gets a 429
+Each rule counts attempts per key (client IP and phone). When a key passes its limit, the request gets a 429
 with a clear message in Spanish and the Retry-After header.
 """
 import math
@@ -30,13 +30,9 @@ class Rule:
     window_seconds: int
 
 
-# Login: counts failed attempts only (a correct login clears the email counter)
-LOGIN_BY_EMAIL = Rule("login-email", limit=5, window_seconds=15 * 60)
+# Login: counts failed attempts only (a correct login clears the phone counter)
+LOGIN_BY_PHONE = Rule("login-phone", limit=5, window_seconds=15 * 60)
 LOGIN_BY_IP = Rule("login-ip", limit=20, window_seconds=15 * 60)
-# Password recovery: counts every request (each one sends an email)
-FORGOT_BY_EMAIL = Rule("forgot-email", limit=3, window_seconds=60 * 60)
-FORGOT_BY_IP = Rule("forgot-ip", limit=10, window_seconds=60 * 60)
-RESET_BY_IP = Rule("reset-ip", limit=10, window_seconds=15 * 60)
 REGISTER_BY_IP = Rule("register-ip", limit=10, window_seconds=60 * 60)
 
 

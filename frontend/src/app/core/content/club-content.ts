@@ -75,7 +75,7 @@ export const ANDROID_STEPS = [
   'Toca "Descargar APK" desde tu celular Android (o escanea el código QR).',
   'Abre el archivo descargado. Si Android lo bloquea, toca "Configuración".',
   'Activa "Permitir de esta fuente" (orígenes desconocidos) para tu navegador.',
-  'Vuelve atrás, toca "Instalar" y abre la app con tu correo y contraseña.',
+  'Vuelve atrás, toca "Instalar" y abre la app con tu celular y contraseña.',
 ];
 
 export interface NavLink {

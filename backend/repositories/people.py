@@ -1,18 +1,22 @@
 """Accounts, guardians, players and consents."""
 from collections.abc import Sequence
-from datetime import datetime
 
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import selectinload
 
-from models import DataConsent, Guardian, OneTimeCode, Player, User
+from models import DataConsent, Guardian, Player, User
 from repositories.base import SqlAlchemyRepository
 
 
 class UserRepository(SqlAlchemyRepository[User]):
     model = User
 
+    def get_by_phone(self, phone: str) -> User | None:
+        """phone already normalized (+57XXXXXXXXXX)."""
+        return self.session.scalar(select(User).where(User.phone == phone))
+
     def get_by_email(self, email: str) -> User | None:
+        """Only to link old accounts (created with email) to their new phone during the migration."""
         return self.session.scalar(select(User).where(User.email == email.lower()))
 
     def count_admins(self) -> int:
@@ -20,32 +24,6 @@ class UserRepository(SqlAlchemyRepository[User]):
 
     def admins(self) -> Sequence[User]:
         return self.session.scalars(select(User).where(User.is_admin.is_(True)).order_by(User.id)).all()
-
-
-class CodeRepository(SqlAlchemyRepository[OneTimeCode]):
-    model = OneTimeCode
-
-    def latest_active(self, user_id: int, purpose: str, now: datetime) -> OneTimeCode | None:
-        statement = (
-            select(OneTimeCode)
-            .where(
-                OneTimeCode.user_id == user_id,
-                OneTimeCode.purpose == purpose,
-                OneTimeCode.used_at.is_(None),
-                OneTimeCode.expires_at > now,
-            )
-            .order_by(OneTimeCode.created_at.desc())
-        )
-        return self.session.scalars(statement).first()
-
-    def invalidate_all(self, user_id: int, purpose: str, now: datetime) -> None:
-        for code in self.session.scalars(
-            select(OneTimeCode).where(
-                OneTimeCode.user_id == user_id, OneTimeCode.purpose == purpose, OneTimeCode.used_at.is_(None)
-            )
-        ):
-            code.used_at = now
-        self.session.flush()
 
 
 class GuardianRepository(SqlAlchemyRepository[Guardian]):

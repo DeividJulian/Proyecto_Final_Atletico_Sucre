@@ -161,3 +161,33 @@
     grid-template-columns: 1fr 1fr;
   }
 }
+
+.proof {
+  display: grid;
+  gap: 8px;
+  border-left: 4px solid var(--color-whatsapp);
+}
+.proof h3 {
+  margin: 0;
+}
+.proof p {
+  margin: 0;
+}
+.proof__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: flex-end;
+}
+.proof__row .field {
+  flex: 1 1 220px;
+  margin: 0;
+}
+.proof__what {
+  flex: 1 1 220px;
+}
+.actions__label {
+  align-self: center;
+  color: var(--color-gray-700);
+  font-weight: 600;
+}

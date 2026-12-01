@@ -90,7 +90,7 @@ def test_risk_endpoint_is_admin_only_and_lists_approved_players(client, family_a
     approved = family_a["players"][0]
     client.post(f"/admin/enrollments/{approved['id']}/approve", headers=auth(admin_token))
 
-    parent = login(client, "padre.a@test.com", PARENT_PASSWORD)
+    parent = login(client, "3101000001", PARENT_PASSWORD)
     assert client.get("/admin/risk", headers=auth(parent)).status_code == 403
     assert client.get("/admin/risk", headers=auth(coach_token)).status_code == 403
     assert client.get("/admin/risk").status_code == 401

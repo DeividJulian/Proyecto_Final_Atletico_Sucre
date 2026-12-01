@@ -48,7 +48,7 @@ import { PrivatePhoto } from '../../../shared/private-photo/private-photo';
               <div><dt>Mensualidad</dt><dd>{{ cop(player.monthly_fee) }}</dd></div>
             </dl>
             @if (player.enrollment_status === 'pending') {
-              <p class="notice kid__note">El club está revisando la inscripción. Te avisaremos por correo cuando sea aprobada.</p>
+              <p class="notice kid__note">El club está revisando la inscripción. Te avisaremos por WhatsApp cuando sea aprobada.</p>
             }
             @if (player.enrollment_status === 'rejected' && player.rejection_reason) {
               <p class="alert kid__note">Motivo: {{ player.rejection_reason }}</p>

@@ -42,7 +42,7 @@ describe('Register wizard', () => {
       first_names: 'Laura', last_names: 'Gómez', document_number: '1085111222', phone: '3218543957',
       address: 'Calle 15 # 7-30', relationship_to_player: 'mother',
     });
-    component['account'].patchValue({ email: 'laura@test.com', password: 'MiClave2026', confirm: 'MiClave2026' });
+    component['account'].patchValue({ password: 'MiClave2026', confirm: 'MiClave2026' });
     component.next();
     expect(component.step()).toBe(1);
 
@@ -72,7 +72,8 @@ describe('Register wizard', () => {
     expect(request.request.body.players.length).toBe(2);
     expect(request.request.body.accept_data_policy).toBe(true);
     expect(request.request.body.guardian.phone).toBe('3218543957');
-    request.flush({ access_token: 't', token_type: 'bearer', user: { id: 1, email: 'laura@test.com', role: 'parent',
+    expect(request.request.body.email).toBeUndefined(); // the login is the guardian's WhatsApp
+    request.flush({ access_token: 't', token_type: 'bearer', user: { id: 1, phone: '+573218543957', role: 'parent',
       is_admin: false, is_active: true, must_change_password: false, display_name: 'Laura Gómez' } });
     expect(navigate).toHaveBeenCalledWith('/padre');
   });

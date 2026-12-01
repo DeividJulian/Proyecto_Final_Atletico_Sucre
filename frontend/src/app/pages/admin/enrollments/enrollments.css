@@ -59,3 +59,27 @@
     align-items: start;
   }
 }
+
+.notices {
+  margin-bottom: 16px;
+  border-left: 4px solid var(--color-whatsapp);
+}
+.notices ul {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+.notices li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: center;
+  justify-content: space-between;
+}
+.notices__actions {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}

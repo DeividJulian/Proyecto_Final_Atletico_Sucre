@@ -86,7 +86,8 @@ export interface CoachProfile {
   display_order: number;
   is_public: boolean;
   has_account: boolean;
-  email: string | null;
+  user_id: number | null;
+  phone: string | null;
   account_active: boolean | null;
 }
 
@@ -110,6 +111,49 @@ export interface ClubSettings {
   uniform_store: string | null;
   data_policy_version: string;
   data_policy_text: string;
+  template_upcoming: string | null;
+  template_overdue: string | null;
+  template_rejected_payment: string | null;
+  template_enrollment_approved: string | null;
+  template_enrollment_rejected: string | null;
+  /** Read only: text used when a template is empty. */
+  template_defaults?: Record<TemplateName, string>;
+}
+
+export type TemplateName =
+  | 'template_upcoming'
+  | 'template_overdue'
+  | 'template_rejected_payment'
+  | 'template_enrollment_approved'
+  | 'template_enrollment_rejected';
+
+/** A wa.me link with the message ready to send. */
+export interface WhatsAppMessage {
+  text: string;
+  whatsapp_url: string;
+}
+
+export interface TemporaryPassword {
+  password: string;
+  phone: string;
+  whatsapp_url: string;
+}
+
+export type ReminderKind = 'upcoming' | 'overdue' | 'rejected';
+
+export interface Reminder {
+  key: string;
+  kind: ReminderKind;
+  player_id: number;
+  player_name: string;
+  category_name: string | null;
+  guardian_name: string;
+  guardian_phone: string;
+  period_label: string;
+  amount: number;
+  detail: string;
+  sent_today: boolean;
+  whatsapp_url: string;
 }
 
 export interface AppReleaseFull {

@@ -7,12 +7,14 @@ import { CoachProfile } from '../../../core/models/staff';
 import { NotificationService } from '../../../core/services/notification.service';
 import { ConfirmService } from '../../../shared/confirm/confirm.service';
 import { FieldError } from '../../../shared/forms/field-error';
-import { personName, strongPassword } from '../../../shared/forms/validators';
+import { colombianPhone, personName, strongPassword } from '../../../shared/forms/validators';
+import { TemporaryPasswordButton } from '../../../shared/whatsapp/temporary-password';
+import { formatPhone } from '../../../core/utils/format';
 
 /** Coaching staff: public profile (shown on the site) and, optionally, a login with role coach. */
 @Component({
   selector: 'app-admin-coaches',
-  imports: [ReactiveFormsModule, FieldError],
+  imports: [ReactiveFormsModule, FieldError, TemporaryPasswordButton],
   templateUrl: './admin-coaches.html',
   styleUrl: './admin-coaches.css',
 })
@@ -24,6 +26,9 @@ export class AdminCoaches implements OnInit {
   protected readonly coaches = signal<CoachProfile[] | null>(null);
   protected readonly editing = signal<number | null | undefined>(undefined);
   protected readonly accountFor = signal<number | null>(null);
+  /** Coach whose login phone is being changed. */
+  protected readonly phoneFor = signal<number | null>(null);
+  protected readonly phone = formatPhone;
   protected readonly saving = signal(false);
 
   protected readonly form = new FormGroup({
@@ -37,7 +42,7 @@ export class AdminCoaches implements OnInit {
   });
 
   protected readonly accountForm = new FormGroup({
-    email: new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.email] }),
+    phone: new FormControl('', { nonNullable: true, validators: [Validators.required, colombianPhone] }),
     password: new FormControl('', { nonNullable: true, validators: [Validators.required, strongPassword] }),
   });
 
@@ -97,20 +102,49 @@ export class AdminCoaches implements OnInit {
 
   openAccount(coach: CoachProfile): void {
     this.editing.set(undefined);
-    this.accountForm.reset({ email: '', password: '' });
+    this.phoneFor.set(null);
+    this.accountForm.reset({ phone: '', password: '' });
     this.accountFor.set(coach.id);
   }
 
   createAccount(coach: CoachProfile): void {
     this.accountForm.markAllAsTouched();
     if (this.accountForm.invalid) return;
-    const { email, password } = this.accountForm.getRawValue();
+    const { phone, password } = this.accountForm.getRawValue();
     this.saving.set(true);
-    this.api.createCoachAccount(coach.id, email.trim().toLowerCase(), password).subscribe({
+    this.api.createCoachAccount(coach.id, phone.trim(), password).subscribe({
       next: () => {
         this.saving.set(false);
         this.accountFor.set(null);
         this.notify.success(`Cuenta creada. ${coach.full_name} deberá cambiar la contraseña al ingresar.`);
+        this.load();
+      },
+      error: (err) => {
+        this.saving.set(false);
+        this.notify.error(apiErrorMessage(err));
+      },
+    });
+  }
+
+  protected readonly phoneForm = new FormGroup({
+    phone: new FormControl('', { nonNullable: true, validators: [Validators.required, colombianPhone] }),
+  });
+
+  openPhone(coach: CoachProfile): void {
+    this.accountFor.set(null);
+    this.phoneForm.reset({ phone: coach.phone ? formatPhone(coach.phone) : '' });
+    this.phoneFor.set(coach.id);
+  }
+
+  savePhone(coach: CoachProfile): void {
+    this.phoneForm.markAllAsTouched();
+    if (this.phoneForm.invalid) return;
+    this.saving.set(true);
+    this.api.setCoachPhone(coach.id, this.phoneForm.getRawValue().phone.trim()).subscribe({
+      next: () => {
+        this.saving.set(false);
+        this.phoneFor.set(null);
+        this.notify.success(`${coach.full_name} ahora entra con el celular nuevo.`);
         this.load();
       },
       error: (err) => {

@@ -4,6 +4,24 @@
   }
 </div>
 
+@if (notices().length) {
+  <section class="card notices" aria-labelledby="notices-title">
+    <h3 id="notices-title">Avisos listos para enviar por WhatsApp</h3>
+    <p class="field-hint">Se abre el chat del acudiente con el mensaje escrito; solo tienes que pulsar Enviar.</p>
+    <ul role="list">
+      @for (n of notices(); track n.playerId) {
+        <li>
+          <span><strong>{{ n.name }}</strong> · {{ n.approved ? 'aprobada' : 'rechazada' }}</span>
+          <span class="notices__actions">
+            <a class="btn btn--whatsapp" [href]="n.url" target="_blank" rel="noopener noreferrer" (click)="dismiss(n.playerId)">Avisar por WhatsApp</a>
+            <button type="button" class="link-btn" (click)="dismiss(n.playerId)" [attr.aria-label]="'Quitar el aviso de ' + n.name">Quitar</button>
+          </span>
+        </li>
+      }
+    </ul>
+  </section>
+}
+
 @if (players(); as list) {
   @if (list.length === 0) {
     <p class="empty card">{{ filter() === 'pending' ? 'No hay inscripciones pendientes. ¡Todo al día!' : 'No hay inscripciones en este estado.' }}</p>
@@ -64,6 +82,11 @@
             <div class="actions">
               <button type="button" class="btn btn--primary" (click)="approve(player)" [disabled]="busy() === player.id">✓ Aprobar</button>
               <button type="button" class="btn btn--outline danger" (click)="reject(player)" [disabled]="busy() === player.id">Rechazar</button>
+            </div>
+          }
+          @if (player.enrollment_status === 'approved' || player.enrollment_status === 'rejected') {
+            <div class="actions">
+              <button type="button" class="btn btn--whatsapp" (click)="notifyFamily(player)">Avisar por WhatsApp</button>
             </div>
           }
         </li>

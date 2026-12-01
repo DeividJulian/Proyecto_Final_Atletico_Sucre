@@ -29,7 +29,7 @@ export interface GuardianInput {
 export interface Guardian extends GuardianInput {
   id: number;
   full_name: string;
-  email: string;
+  user_id: number;
 }
 
 export interface PlayerInput {
@@ -91,12 +91,12 @@ export interface PlayerHealth {
 
 export interface PlayerDetail extends Player {
   health: PlayerHealth;
-  guardian: { id: number; full_name: string; phone: string; relationship_to_player: string };
+  guardian: { id: number; full_name: string; phone: string; relationship_to_player: string; user_id?: number | null };
   schedule: ScheduleItem[];
 }
 
+/** The account logs in with guardian.phone (WhatsApp). */
 export interface RegisterInput {
-  email: string;
   password: string;
   guardian: GuardianInput;
   players: PlayerInput[];

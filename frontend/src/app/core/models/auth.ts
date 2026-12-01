@@ -7,7 +7,8 @@ export type PanelRole = 'parent' | 'coach' | 'admin';
 
 export interface SessionUser {
   id: number;
-  email: string;
+  /** Login identity: WhatsApp number as +57XXXXXXXXXX. */
+  phone: string | null;
   role: Role;
   is_admin: boolean;
   is_active: boolean;

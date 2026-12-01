@@ -4,7 +4,7 @@ import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angula
 
 import { AdminApiService } from '../../../core/api/admin-api.service';
 import { apiErrorMessage } from '../../../core/http/api-error';
-import { AppReleaseFull } from '../../../core/models/staff';
+import { AppReleaseFull, TemplateName } from '../../../core/models/staff';
 import { NotificationService } from '../../../core/services/notification.service';
 import { PublicContentStore } from '../../../core/state/public-content.store';
 import { FieldError } from '../../../shared/forms/field-error';
@@ -24,6 +24,14 @@ export class AdminSettings implements OnInit {
 
   protected readonly loaded = signal(false);
   protected readonly saving = signal(false);
+  protected readonly defaults = signal<Record<TemplateName, string> | null>(null);
+  protected readonly templates: { name: TemplateName; label: string; hint: string }[] = [
+    { name: 'template_upcoming', label: 'Mensualidad por vencer (3 días antes)', hint: '{acudiente} {nino} {mes} {valor} {fecha_limite} {pago}' },
+    { name: 'template_overdue', label: 'Mensualidad vencida', hint: '{acudiente} {nino} {mes} {valor} {meses} {pago}' },
+    { name: 'template_rejected_payment', label: 'Comprobante rechazado', hint: '{acudiente} {nino} {mes} {valor} {motivo}' },
+    { name: 'template_enrollment_approved', label: 'Inscripción aprobada', hint: '{acudiente} {nino} {categoria} {valor}' },
+    { name: 'template_enrollment_rejected', label: 'Inscripción rechazada', hint: '{acudiente} {nino} {motivo}' },
+  ];
   protected readonly releases = signal<AppReleaseFull[]>([]);
   protected readonly publishing = signal(false);
 
@@ -39,6 +47,11 @@ export class AdminSettings implements OnInit {
     uniform_store: new FormControl('', { nonNullable: true, validators: [Validators.maxLength(200)] }),
     data_policy_version: new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.maxLength(20)] }),
     data_policy_text: new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.minLength(20)] }),
+    template_upcoming: new FormControl('', { nonNullable: true, validators: [Validators.maxLength(1000)] }),
+    template_overdue: new FormControl('', { nonNullable: true, validators: [Validators.maxLength(1000)] }),
+    template_rejected_payment: new FormControl('', { nonNullable: true, validators: [Validators.maxLength(1000)] }),
+    template_enrollment_approved: new FormControl('', { nonNullable: true, validators: [Validators.maxLength(1000)] }),
+    template_enrollment_rejected: new FormControl('', { nonNullable: true, validators: [Validators.maxLength(1000)] }),
   });
 
   protected readonly releaseForm = new FormGroup({
@@ -65,7 +78,13 @@ export class AdminSettings implements OnInit {
           uniform_store: s.uniform_store ?? '',
           data_policy_version: s.data_policy_version,
           data_policy_text: s.data_policy_text,
+          template_upcoming: s.template_upcoming ?? '',
+          template_overdue: s.template_overdue ?? '',
+          template_rejected_payment: s.template_rejected_payment ?? '',
+          template_enrollment_approved: s.template_enrollment_approved ?? '',
+          template_enrollment_rejected: s.template_enrollment_rejected ?? '',
         });
+        this.defaults.set(s.template_defaults ?? null);
         this.loaded.set(true);
       },
       error: (err) => this.notify.error(apiErrorMessage(err)),
@@ -75,6 +94,12 @@ export class AdminSettings implements OnInit {
 
   loadReleases(): void {
     this.api.releases().subscribe({ next: (list) => this.releases.set(list) });
+  }
+
+  /** Puts the default text in the box so the admin can adjust it instead of writing from zero. */
+  useDefault(name: TemplateName): void {
+    const text = this.defaults()?.[name];
+    if (text) this.form.controls[name].setValue(text);
   }
 
   save(): void {
@@ -99,6 +124,11 @@ export class AdminSettings implements OnInit {
         uniform_store: v.uniform_store.trim() || null,
         data_policy_version: v.data_policy_version.trim(),
         data_policy_text: v.data_policy_text.trim(),
+        template_upcoming: v.template_upcoming.trim() || null,
+        template_overdue: v.template_overdue.trim() || null,
+        template_rejected_payment: v.template_rejected_payment.trim() || null,
+        template_enrollment_approved: v.template_enrollment_approved.trim() || null,
+        template_enrollment_rejected: v.template_enrollment_rejected.trim() || null,
       })
       .subscribe({
         next: () => {

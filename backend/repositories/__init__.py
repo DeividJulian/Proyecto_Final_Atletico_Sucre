@@ -10,12 +10,13 @@ from repositories.catalog import (
     TrainingSessionRepository,
     VenueRepository,
 )
-from repositories.people import CodeRepository, ConsentRepository, GuardianRepository, PlayerRepository, UserRepository
+from repositories.people import ConsentRepository, GuardianRepository, PlayerRepository, UserRepository
 from repositories.tracking import (
     AnnouncementRepository,
     AttendanceRepository,
     NoteRepository,
     PaymentRepository,
+    ReminderLogRepository,
 )
 
 __all__ = [
@@ -26,7 +27,6 @@ __all__ = [
     "AttendanceRepository",
     "CategoryRepository",
     "CoachRepository",
-    "CodeRepository",
     "ConsentRepository",
     "GalleryRepository",
     "GuardianRepository",
@@ -34,6 +34,7 @@ __all__ = [
     "NoteRepository",
     "PaymentRepository",
     "PlayerRepository",
+    "ReminderLogRepository",
     "SettingsRepository",
     "TrainingSessionRepository",
     "UserRepository",

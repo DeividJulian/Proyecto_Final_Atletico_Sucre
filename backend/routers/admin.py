@@ -7,11 +7,13 @@ from sqlalchemy.orm import Session
 
 from database import get_db
 from dependencies import (
+    get_account_service,
     get_coach_service,
     get_enrollment_service,
     get_news_service,
     get_payment_service,
     get_release_service,
+    get_reminder_service,
     get_risk_service,
     get_settings_service,
     get_stats_service,
@@ -20,6 +22,7 @@ from enums import EnrollmentStatus, PaymentStatus
 from models import User
 from repositories import AppReleaseRepository, CoachRepository, GuardianRepository, NewsRepository, PlayerRepository
 from schemas import (
+    AccountPhoneIn,
     ApproveIn,
     AppReleaseIn,
     AppReleaseOut,
@@ -39,14 +42,20 @@ from schemas import (
     PlayerDetailOut,
     PlayerOut,
     RejectIn,
+    ReminderOut,
+    ReminderSentIn,
     RiskReportOut,
     StatsOut,
+    TemporaryPasswordOut,
+    WhatsAppMessageOut,
 )
 from security import require_admin
+from services.accounts import AccountService
 from services.content import CoachService, NewsService, ReleaseService, SettingsService, coach_out
 from services.enrollment import EnrollmentService
 from services.errors import NotFound
 from services.payments import PaymentService
+from services.reminders import ReminderService
 from services.presenters import guardian_out, payment_admin_out, player_detail, player_out
 from services.risk import RiskService
 from services.stats import StatsService
@@ -97,6 +106,15 @@ def reject(player_id: int, data: RejectIn, service: Enrollments):
     return player_out(service.reject(player_id, data))
 
 
+@router.get(
+    "/enrollments/{player_id}/whatsapp",
+    response_model=WhatsAppMessageOut,
+    summary="Mensaje de WhatsApp para avisar al acudiente que la inscripción fue aprobada o rechazada",
+)
+def enrollment_whatsapp(player_id: int, service: Enrollments):
+    return service.whatsapp_notice(player_id)
+
+
 @router.get("/players", response_model=list[PlayerOut], summary="Buscar deportistas")
 def players(
     db: Db,
@@ -112,12 +130,18 @@ def player(player_id: int, db: Db):
     item = PlayerRepository(db).get(player_id)
     if item is None:
         raise NotFound("No encontramos ese deportista.")
-    return player_detail(item)
+    return _admin_detail(item)
 
 
 @router.put("/players/{player_id}", response_model=PlayerDetailOut, summary="Editar un deportista (categoría, cuota, estado…)")
 def update_player(player_id: int, data: PlayerAdminUpdate, service: Enrollments):
-    return player_detail(service.update(player_id, data))
+    return _admin_detail(service.update(player_id, data))
+
+
+def _admin_detail(item) -> PlayerDetailOut:
+    """The admin also gets the guardian's account id (to generate a temporary password)."""
+    detail = player_detail(item)
+    return detail.model_copy(update={"guardian": detail.guardian.model_copy(update={"user_id": item.guardian.user_id})})
 
 
 @router.get("/guardians", response_model=list[GuardianAdminOut], summary="Buscar acudientes")
@@ -153,6 +177,21 @@ def create_coach_account(coach_id: int, data: CoachAccountIn, service: Annotated
     return coach_out(service.create_account(coach_id, data))
 
 
+@router.put("/coaches/{coach_id}/account/phone", response_model=CoachOut, summary="Cambiar el celular de ingreso del profesor")
+def set_coach_phone(coach_id: int, data: AccountPhoneIn, service: Annotated[CoachService, Depends(get_coach_service)]):
+    return coach_out(service.set_account_phone(coach_id, data))
+
+
+@router.post(
+    "/users/{user_id}/temporary-password",
+    response_model=TemporaryPasswordOut,
+    summary="Generar clave temporal (padre o profesor) y el enlace de WhatsApp para enviarla",
+    description="Reemplaza la contraseña por una aleatoria y obliga a cambiarla en el siguiente ingreso.",
+)
+def temporary_password(user_id: int, admin: Admin, service: Annotated[AccountService, Depends(get_account_service)]):
+    return service.temporary_password(admin, user_id)
+
+
 @router.post("/coaches/{coach_id}/account/active", response_model=CoachOut, summary="Activar o desactivar la cuenta del profesor")
 def set_coach_active(coach_id: int, service: Annotated[CoachService, Depends(get_coach_service)], active: bool = Query(...)):
     return coach_out(service.set_account_active(coach_id, active))
@@ -171,7 +210,7 @@ def payments(
     return [payment_admin_out(p) for p in service.search(status=status_filter, player_id=player_id, year=year, month=month)]
 
 
-@router.post("/payments", response_model=PaymentAdminOut, status_code=status.HTTP_201_CREATED, summary="Registrar un pago en efectivo (queda verificado)")
+@router.post("/payments", response_model=PaymentAdminOut, status_code=status.HTTP_201_CREATED, summary="Registrar un pago recibido (efectivo o Nequi por WhatsApp); queda verificado")
 def register_payment(data: PaymentAdminIn, admin: Admin, service: Payments):
     return payment_admin_out(service.register_by_admin(admin, data))
 
@@ -194,6 +233,20 @@ def payment_receipt(payment_id: int, admin: Admin, service: Payments):
 @router.get("/payments/overdue", response_model=list[OverdueOut], summary="Deportistas en mora, con enlace de recordatorio por WhatsApp")
 def overdue(service: Payments):
     return service.overdue()
+
+
+@router.get(
+    "/reminders",
+    response_model=list[ReminderOut],
+    summary="Recordatorios de pago por WhatsApp (por vencer, vencidos y comprobantes rechazados)",
+)
+def reminders(service: Annotated[ReminderService, Depends(get_reminder_service)]):
+    return service.list()
+
+
+@router.post("/reminders/sent", status_code=status.HTTP_204_NO_CONTENT, summary="Marcar un recordatorio como enviado hoy")
+def reminder_sent(data: ReminderSentIn, admin: Admin, service: Annotated[ReminderService, Depends(get_reminder_service)]):
+    service.mark_sent(admin, data.key)
 
 
 @router.get("/payments/export.csv", summary="Exportar pagos a CSV (Excel)", response_class=Response)

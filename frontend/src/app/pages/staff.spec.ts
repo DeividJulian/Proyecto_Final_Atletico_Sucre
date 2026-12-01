@@ -72,7 +72,10 @@ describe('staff panels', () => {
     const approve = http.expectOne(`${API_URL}/admin/enrollments/5/approve`);
     expect(approve.request.body).toEqual({ category_id: 2, monthly_fee: 50000 });
     approve.flush({ ...PLAYER, enrollment_status: 'approved' });
+    // The WhatsApp notice for the family is prepared right away
+    http.expectOne(`${API_URL}/admin/enrollments/5/whatsapp`).flush({ text: 'Aprobada', whatsapp_url: 'https://wa.me/573000000001?text=Aprobada' });
     http.expectOne((r) => r.url === `${API_URL}/admin/enrollments`).flush([PLAYER]);
+    expect(page.notices()).toEqual([{ playerId: 5, name: 'Juan Gómez', approved: true, url: 'https://wa.me/573000000001?text=Aprobada' }]);
 
     const confirm = TestBed.inject(ConfirmService);
     const pending = page.reject(PLAYER);
@@ -82,7 +85,10 @@ describe('staff panels', () => {
     const reject = http.expectOne(`${API_URL}/admin/enrollments/5/reject`);
     expect(reject.request.body).toEqual({ reason: 'Faltan documentos del deportista' });
     reject.flush({ ...PLAYER, enrollment_status: 'rejected' });
+    http.expectOne(`${API_URL}/admin/enrollments/5/whatsapp`).flush({ text: 'No', whatsapp_url: 'https://wa.me/573000000001?text=No' });
     http.expectOne((r) => r.url === `${API_URL}/admin/enrollments`).flush([]);
+    expect(page.notices()[0].approved).toBe(false); // replaces the earlier notice of the same player
+    expect(page.notices().length).toBe(1);
   });
 
   it('admin risk: shows the demo notice, sorts by risk and filters by level', () => {

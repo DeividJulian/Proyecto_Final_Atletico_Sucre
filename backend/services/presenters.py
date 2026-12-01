@@ -4,6 +4,7 @@ from datetime import date
 from urllib.parse import quote
 
 from enums import SchoolShift, TrainingShift
+from phones import wa_number
 from models import Announcement, Attendance, Guardian, Payment, Player, TrainingSession, User
 from schemas import (
     AnnouncementOut,
@@ -41,13 +42,13 @@ def display_name(user: User) -> str:
         return user.guardian.full_name
     if user.coach is not None:
         return user.coach.full_name
-    return user.email.split("@")[0]
+    return "Usuario"
 
 
 def user_out(user: User) -> UserOut:
     return UserOut(
         id=user.id,
-        email=user.email,
+        phone=user.phone,
         role=user.role,
         is_admin=user.is_admin,
         is_active=user.is_active,
@@ -57,7 +58,7 @@ def user_out(user: User) -> UserOut:
 
 
 def guardian_out(guardian: Guardian) -> GuardianOut:
-    return GuardianOut.model_validate({**_columns(guardian), "full_name": guardian.full_name, "email": guardian.user.email})
+    return GuardianOut.model_validate({**_columns(guardian), "full_name": guardian.full_name})
 
 
 def schedule_item(session: TrainingSession) -> ScheduleItemOut:
@@ -172,9 +173,8 @@ def announcements_out(items: Sequence[Announcement]) -> list[AnnouncementOut]:
 
 
 def whatsapp_url(phone: str, text: str) -> str:
-    """wa.me link to a Colombian number stored as 3XXXXXXXXX (or already with 57)."""
-    number = phone if phone.startswith("57") and len(phone) == 12 else f"57{phone}"
-    return f"https://wa.me/{number}?text={quote(text)}"
+    """wa.me link to a Colombian number (3XXXXXXXXX, 57… or +57…)."""
+    return f"https://wa.me/{wa_number(phone)}?text={quote(text)}"
 
 
 def _columns(entity) -> dict:

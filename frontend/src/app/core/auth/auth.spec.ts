@@ -11,10 +11,10 @@ import { authInterceptor } from './auth.interceptor';
 import { AuthService, panelRole } from './auth.service';
 
 const PARENT: SessionUser = {
-  id: 1, email: 'padre@test.com', role: 'parent', is_admin: false, is_active: true,
+  id: 1, phone: '+573101000001', role: 'parent', is_admin: false, is_active: true,
   must_change_password: false, display_name: 'Laura Gómez',
 };
-const COACH: SessionUser = { ...PARENT, id: 2, role: 'coach', email: 'coach@test.com' };
+const COACH: SessionUser = { ...PARENT, id: 2, role: 'coach', phone: '+573001110010' };
 const ADMIN: SessionUser = { ...COACH, id: 3, is_admin: true, must_change_password: true };
 
 describe('auth', () => {
@@ -35,8 +35,10 @@ describe('auth', () => {
   afterEach(() => http.verify());
 
   function signIn(user: SessionUser): void {
-    auth.login(user.email, 'Clave1234').subscribe();
-    http.expectOne(`${API_URL}/auth/login`).flush({ access_token: `token-${user.id}`, token_type: 'bearer', user });
+    auth.login(user.phone ?? '', 'Clave1234').subscribe();
+    const request = http.expectOne(`${API_URL}/auth/login`);
+    expect(request.request.body).toEqual({ phone: user.phone, password: 'Clave1234' });
+    request.flush({ access_token: `token-${user.id}`, token_type: 'bearer', user });
   }
 
   const run = (guard: ReturnType<typeof roleGuard>, url = '/padre') =>

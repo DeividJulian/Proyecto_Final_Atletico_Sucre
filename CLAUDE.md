@@ -44,7 +44,7 @@ El diseño de referencia se exportó desde Google AI Studio a la carpeta **`refe
 |---|---|---|
 | `padre` (acudiente) | **Único rol que se autorregistra** desde la web o la app, con el formulario completo | Ver y editar sus datos y los de sus hijos inscritos, ver la categoría, horario y sede de cada hijo, la asistencia, el estado de pagos y los avisos del club |
 | `profesor` | Lo crea un administrador | Ver los deportistas de sus categorías, tomar asistencia, publicar avisos para sus categorías, registrar observaciones de rendimiento |
-| `admin` | **Son 2 profesores** con permisos de administración (`es_admin = true`). Se crean al arrancar desde la variable `ADMIN_EMAILS` | Todo lo del profesor + gestionar profesores, categorías, sedes, horarios, pagos, noticias/galería, aprobar inscripciones, ver estadísticas y gestionar la sección de la app móvil |
+| `admin` | **Son 2 profesores** con permisos de administración (`es_admin = true`). Se crean al arrancar desde la variable `ADMIN_PHONES` (celulares) | Todo lo del profesor + gestionar profesores, categorías, sedes, horarios, pagos, noticias/galería, aprobar inscripciones, ver estadísticas y gestionar la sección de la app móvil |
 
 Reglas:
 - Un padre puede registrar **uno o varios hijos** (deportistas).
@@ -58,13 +58,15 @@ Reglas:
 Referencia de código: `https://github.com/DeividJulian/sistema-horarios-universitarios` (backend/ y frontend/). Copia sus convenciones.
 
 **Backend** — `backend/`
-- Python 3.14 (local y Render), **FastAPI**, **SQLAlchemy 2**, `psycopg[binary]` 3, Pydantic 2, `email-validator`, `python-dotenv`, **PyJWT**.
+- Python 3.14 (local y Render), **FastAPI**, **SQLAlchemy 2**, `psycopg[binary]` 3, Pydantic 2, `python-dotenv`, **PyJWT**.
 - Contraseñas con `bcrypt` (passlib o bcrypt directo). Nunca guardar contraseñas en texto plano.
 - Estructura: `main.py`, `config.py` (todo desde variables de entorno), `database.py`, `models.py`, `schemas.py`, `security.py` (JWT + dependencias por rol), `routers/`, `services/` (lógica de negocio), `repositories/` (acceso a datos), `tests/` (pytest).
 - `GET /health` para Render. Documentación automática en `/docs`.
 - Errores siempre con forma `{"detail": "texto en español"}`.
 - CORS solo para el dominio de Vercel y `http://localhost:4200`.
-- Correo (opcional: recuperar contraseña, aviso de inscripción aprobada) con **Brevo** por API HTTP, igual que en Horarios (`EMAIL_BACKEND=consola|brevo`).
+- **Sin correo: todo por WhatsApp** con enlaces `wa.me` (sin API de pago). Ingreso con celular + contraseña (normalizado a
+  `+57XXXXXXXXXX`), recuperación con clave temporal que genera el admin, recordatorios de pago, avisos de inscripción,
+  comprobantes y avisos para los grupos. Plantillas editables en Ajustes (`services/messages.py`).
 - Archivos (fotos de deportistas, galería, APK): Supabase Storage o GitHub Releases; nunca dentro del repo.
 
 **Base de datos**
@@ -74,7 +76,7 @@ Referencia de código: `https://github.com/DeividJulian/sistema-horarios-univers
 
 **Despliegue del backend: Render**
 - `backend/render.yaml` como el de Horarios: `buildCommand: pip install -r requirements.txt`, `startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT`, `healthCheckPath: /health`.
-- Variables: `DATABASE_URL`, `SECRET_KEY` (generateValue), `TOKEN_HORAS`, `ADMIN_EMAILS`, `FRONTEND_ORIGIN`, `EMAIL_BACKEND`, `BREVO_API_KEY`, `EMAIL_FROM`.
+- Variables: `DATABASE_URL`, `SECRET_KEY` (generateValue), `TOKEN_HORAS`, `ADMIN_PHONES`, `ADMIN_PASSWORD_INICIAL`, `FRONTEND_ORIGIN`, `SUPABASE_URL`, `SUPABASE_SERVICE_KEY`.
 - Tener en cuenta que el plan gratis de Render se duerme: el frontend muestra un estado "conectando con el servidor…" (como el `connection-status` de Horarios).
 
 **Frontend** — `frontend/`
@@ -114,7 +116,7 @@ Privadas:
 
 ## 6. Modelo de datos inicial (ajustar con los campos de AI Studio)
 
-`users` (id, email único, password_hash, rol, es_admin, activo, creado_en) ·
+`users` (id, phone único `+57…` para ingresar, email opcional heredado, password_hash, rol, es_admin, activo, creado_en) ·
 `guardians` (perfil del padre: user_id, nombres, apellidos, documento, teléfono, dirección, parentesco, … campos de AI Studio) ·
 `players` (deportista: guardian_id, nombres, apellidos, fecha_nacimiento, documento, EPS, colegio, jornada escolar, foto_url, estado de inscripción, … campos de AI Studio) ·
 `coaches` (user_id, nombre, perfil, foto) · `venues` (sedes) · `categories` (nombre, año desde/hasta, coach_id) ·

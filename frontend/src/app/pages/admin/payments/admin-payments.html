@@ -3,7 +3,7 @@
     <button type="button" class="chip" [attr.aria-pressed]="view() === 'verificar'" (click)="show('verificar')">Por verificar</button>
     <button type="button" class="chip" [attr.aria-pressed]="view() === 'todos'" (click)="show('todos')">Todos</button>
     <button type="button" class="chip" [attr.aria-pressed]="view() === 'mora'" (click)="show('mora')">En mora</button>
-    <button type="button" class="chip" [attr.aria-pressed]="view() === 'efectivo'" (click)="show('efectivo')">Registrar efectivo</button>
+    <button type="button" class="chip" [attr.aria-pressed]="view() === 'efectivo'" (click)="show('efectivo')">Registrar pago recibido</button>
   </div>
   <button type="button" class="btn btn--outline" (click)="exportCsv()">⬇ Exportar CSV</button>
 </div>
@@ -32,8 +32,8 @@
 
   @case ('efectivo') {
     <form class="card cash" [formGroup]="cashForm" (ngSubmit)="registerCash()" novalidate>
-      <h3>Registrar pago en efectivo</h3>
-      <p class="field-hint">Queda verificado de inmediato.</p>
+      <h3>Registrar pago recibido por WhatsApp o en efectivo</h3>
+      <p class="field-hint">Para el comprobante que te mandaron por WhatsApp o el efectivo recibido en la cancha. Queda verificado de inmediato.</p>
       <div class="form-grid">
         <div class="field field--wide">
           <label for="cash-player">Deportista *</label>
@@ -70,6 +70,13 @@
             </select>
           </div>
         }
+        <fieldset class="field field--wide">
+          <legend>Método</legend>
+          <div class="choice-row">
+            <label class="choice"><input type="radio" formControlName="method" value="nequi" /> Nequi (comprobante por WhatsApp)</label>
+            <label class="choice"><input type="radio" formControlName="method" value="cash" /> Efectivo</label>
+          </div>
+        </fieldset>
         <div class="field">
           <label for="cash-amount">Valor (COP) *</label>
           <input id="cash-amount" type="number" min="1" formControlName="amount" />
@@ -80,7 +87,7 @@
           <input id="cash-date" type="date" formControlName="paid_on" [max]="today" />
         </div>
         <div class="field">
-          <label for="cash-ref">Recibo / referencia (opcional)</label>
+          <label for="cash-ref">Referencia de Nequi o recibo (opcional)</label>
           <input id="cash-ref" formControlName="reference_number" />
         </div>
         <div class="field">

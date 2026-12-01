@@ -91,6 +91,6 @@ def require_coach(user: User = Depends(get_current_user)) -> User:
 
 def require_admin(user: User = Depends(get_current_user)) -> User:
     if not (user.is_coach and user.is_admin):
-        logger.warning("User %s tried an admin action", user.email)
+        logger.warning("User %s tried an admin action", user.id)
         raise HTTPException(status_code=403, detail="Solo un administrador puede hacer esta acción.")
     return user

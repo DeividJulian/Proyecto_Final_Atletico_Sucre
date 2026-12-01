@@ -44,7 +44,8 @@ para cada rol: padre, profesor y administrador. Además incluye un modelo que al
 
 ### 3. Registro de un padre (2 min), ventana 1
 1. **Inscribe a tu hijo**: un asistente de 4 pasos.
-2. Paso 1, la cuenta: mostrar una validación en español (correo inválido o contraseña corta).
+2. Paso 1, acudiente y cuenta: mostrar una validación en español (celular inválido o contraseña corta). **Decir:** "No
+   pedimos correo: el usuario es el celular de WhatsApp del acudiente, porque en el club todo se comunica por WhatsApp."
 3. Paso 2, el acudiente; paso 3, uno o dos hijos. **Decir:** "La categoría se asigna sola por año de nacimiento, y las niñas
    pueden ir a Femenino. Es el patrón Strategy."
 4. Paso 4, las autorizaciones: **Ley 1581 obligatoria** y uso de imagen opcional. **Decir:** "Guardamos la versión del texto,
@@ -57,7 +58,9 @@ para cada rol: padre, profesor y administrador. Además incluye un modelo que al
 2. Abrir un hijo:
    - **Ficha y horario**: solo los entrenamientos de su turno. Si estudia en la mañana, entrena en la tarde.
    - **Asistencia** con porcentaje.
-   - **Pagos**: meses pagados, en revisión, por vencer y en mora. Reportar un pago Nequi con comprobante.
+   - **Pagos**: meses pagados, en revisión, por vencer y en mora. Pulsar **Enviar comprobante por WhatsApp**: se abre el chat
+     del club con "Comprobante de [niño] – [mes] – $[valor]" y el padre adjunta la foto. La subida en la web sigue como
+     alternativa.
    - **Observaciones** del profesor.
 3. **Seguridad en vivo:** cambiar en la URL `/padre/hijos/ID` por el ID de un hijo de otra familia. Aparece "no encontrado".
    **Decir:** "Respondemos 404 y no 403, para no revelar que ese niño existe."
@@ -67,11 +70,16 @@ para cada rol: padre, profesor y administrador. Además incluye un modelo que al
    **Decir:** "La planilla solo trae a los niños del turno de ese entrenamiento."
 2. **Mis categorías** → abrir un deportista: datos de salud y contacto de emergencia (solo los ve su profesor), dorsal y
    posición, si está al día con los pagos y observaciones.
-3. **Avisos**: publicar uno para su categoría. Le llega solo a los padres de esa categoría.
+3. **Avisos**: publicar uno para su categoría. Le llega solo a los padres de esa categoría, y **Compartir por WhatsApp** lo
+   deja listo para pegar en el grupo de la categoría.
 
 ### 6. Panel del administrador (2 min), ventana 4
 1. **Resumen**: estadísticas y deportistas por categoría.
-2. **Inscripciones**: aprobar con categoría y cuota, o rechazar con motivo (si se aprueba, el niño aparece en la planilla del profesor).
+2. **Inscripciones**: aprobar con categoría y cuota, o rechazar con motivo (si se aprueba, el niño aparece en la planilla del
+   profesor). Aparece **Avisar por WhatsApp** con el mensaje para la familia.
+   **Recordatorios**: mensualidades por vencer, vencidas y comprobantes rechazados; **Enviar por WhatsApp** abre el chat del
+   acudiente con un mensaje amable y lo marca "enviado hoy". Los textos se editan en **Ajustes**.
+   **Profesores** o **Deportistas**: **Generar clave temporal**, que es como se recupera una contraseña sin correo.
 3. **Pagos**: verificar el comprobante que reportó el padre; mostrar "en mora" con el botón de recordatorio por WhatsApp y la
    exportación a CSV.
 4. **Profesores**: crear la cuenta, y activarla o desactivarla. **Ajustes**: tarifas, día de pago, Nequi y WhatsApp.
@@ -85,7 +93,7 @@ para cada rol: padre, profesor y administrador. Además incluye un modelo que al
 
 ### 8. Cierre (1 min)
 - **Calidad:**
-  - 147 pruebas del backend y 36 del frontend;
+  - 166 pruebas del backend y 40 del frontend;
   - axe sin violaciones en 23 páginas;
   - Lighthouse con 100 en accesibilidad, buenas prácticas y SEO (ver la [tabla](#lighthouse)).
 - **Pendiente:** la app Flutter (Fase 7), y reentrenar el modelo cuando el club tenga datos reales de retiros.
@@ -111,7 +119,7 @@ Dentro de la API, el orden es **router → service → repository → modelo**:
 - **Herencia:** `SqlAlchemyRepository` → `PlayerRepository`, `PaymentRepository`…; `DomainError` → `NotFound`, `Conflict`…
 - **Polimorfismo:**
   - `CategoryStrategy` con `BirthYearRangeStrategy` o `AgeAtCutoffStrategy`;
-  - `Mailer` con consola, memoria o Brevo;
+  - `FileStorage` local o Supabase, y las plantillas de mensajes de WhatsApp (Template Method);
   - `Storage` local o Supabase.
 
   El servicio llama a `assign()` o a `save()` sin saber cuál implementación recibe.
@@ -128,7 +136,8 @@ Dentro de la API, el orden es **router → service → repository → modelo**:
 | **Roles** | "Padre, profesor y admin (un profesor con `is_admin`). Máximo 2 admins, creados solo desde una variable de entorno. Un CHECK de la base impide que un padre sea admin." |
 | **404 en lugar de 403** | "Si un padre pide un hijo ajeno, decimos 'no existe'. Con un 403 confirmaríamos que el niño está registrado." |
 | **Pruebas de roles** | "Hay una prueba automática que recorre todas las rutas privadas: sin sesión deben dar 401 y con el rol equivocado 403." |
-| **Límite de intentos** | "5 intentos fallidos por correo en 15 minutos en el login, y 3 códigos por hora en recuperar contraseña. Después, mensaje en español y 429." |
+| **Límite de intentos** | "5 intentos fallidos por celular en 15 minutos en el login (cuenta cualquier forma de escribir el número) y 20 por IP. Después, mensaje en español y 429." |
+| **Sin correo** | "Recuperar la contraseña es por WhatsApp: el admin genera una clave temporal aleatoria, que obliga a crear una nueva al entrar, y se la envía con un enlace wa.me." |
 | **Archivos** | "Solo JPG, PNG o WEBP de hasta 5 MB. Revisamos la firma real de los bytes y les damos un nombre aleatorio." |
 | **RLS** | "En Supabase activamos Row Level Security en todas las tablas sin políticas. La API pública de Supabase no puede leer nada; solo nuestra API, con su conexión directa." |
 | **Encabezados** | "CSP estricta, HSTS, `X-Frame-Options` y `nosniff`, y CORS solo para nuestro dominio de Vercel y localhost." |
@@ -198,12 +207,12 @@ Dentro de la API, el orden es **router → service → repository → modelo**:
     verifica que el usuario tenga derecho y responde con una URL firmada que vence en minutos. Sin sesión, 401.
 
 12. **¿Qué pasa si alguien intenta adivinar contraseñas?**
-    Después de 5 intentos fallidos con un correo en 15 minutos, o 20 desde una IP, la API responde 429 con "Demasiados intentos
-    fallidos… Intenta de nuevo en N minutos". El código de recuperación tiene 6 dígitos, vence en 15 minutos y permite 5
-    intentos.
+    Después de 5 intentos fallidos con un celular en 15 minutos, o 20 desde una IP, la API responde 429 con "Demasiados intentos
+    fallidos… Intenta de nuevo en N minutos". No hay recuperación por correo: el admin genera una clave temporal de 10
+    caracteres que obliga a crear una nueva al entrar y se la envía por WhatsApp.
 
 13. **¿Cómo probaron que funciona?**
-    - 147 pruebas en pytest, sobre una base SQLite temporal, nunca la real: flujos completos (registro → aprobación →
+    - 166 pruebas en pytest, sobre una base SQLite temporal, nunca la real: flujos completos (registro → aprobación →
       asistencia → pagos), aislamiento entre familias, roles en todas las rutas, límite de intentos, archivos, encabezados y el
       modelo.
     - 36 pruebas en Vitest para el frontend.
@@ -244,8 +253,8 @@ cd /d D:\Users\User\Proyecto_Final_Atletico_Sucre\frontend
 npm start
 ```
 Abrir http://localhost:4200. Las cuentas de prueba del seed usan la contraseña de `SEED_PASSWORD` de tu `.env`:
-`padre@atleticosucre.test`, `padre2@atleticosucre.test` (Samuel aparece en riesgo **alto**) y `profesor@atleticosucre.test`.
-El admin local usa el correo de `ADMIN_EMAILS`.
+padre 1 `300 000 0001`, padre 2 `300 000 0002` (Samuel aparece en riesgo **alto** y en **Recordatorios**) y profesor
+`300 000 0010`. El admin local usa un celular de `ADMIN_PHONES`.
 
 > **Prepáralo el día anterior:** el `.env` local debe tener `ENVIRONMENT=development` y ninguna `DATABASE_URL`, para usar
 > SQLite y no Supabase. Corre los dos comandos una vez para comprobar que funcionan. Si el admin local pide cambiar la
@@ -284,21 +293,23 @@ Hazlo con tu cuenta de admin en https://proyecto-final-atletico-sucre.vercel.app
    riesgo.
 2. **Profesor de demostración.** En **Admin → Profesores**, pulsa **Desactivar cuenta** y luego, en **Editar perfil**, quita
    "Visible en el sitio". En **Categorías y horarios**, devuelve cada categoría a su profesor real.
-3. **Padre de prueba** (`prueba.produccion@atleticosucre.test` y los que crees en la demo). El panel no desactiva cuentas de
-   padres. En Supabase → **SQL Editor**, revisa primero:
+3. **Padres de prueba** (el de "Prueba Producción" y los que crees en la demo). El panel no desactiva cuentas de padres. En
+   Supabase → **SQL Editor**, revisa primero cuáles son (por el apellido del acudiente o su celular):
    ```sql
-   select id, email, role, is_active from users where email like '%@atleticosucre.test';
+   select u.id, u.phone, g.first_names, g.last_names, u.is_active
+   from users u join guardians g on g.user_id = u.id
+   where g.last_names ilike '%prueba%' or u.email like '%@atleticosucre.test';
    ```
-   y luego desactívalas:
+   y luego desactiva esos id:
    ```sql
-   update users set is_active = false where email like '%@atleticosucre.test' and role = 'parent';
+   update users set is_active = false where id in (/* los id de la consulta anterior */);
    ```
    Una cuenta desactivada no puede iniciar sesión y su token deja de servir en la siguiente petición.
 4. **Archivos de prueba en Storage.** En Supabase → **Storage → atletico-sucre**, borra las carpetas
    `players/<id>/` y `receipts/<id>/` de los deportistas de prueba. Los id salen de esta consulta en el SQL Editor:
    ```sql
    select id, first_names, last_names from players where guardian_id in
-     (select g.id from guardians g join users u on u.id = g.user_id where u.email like '%@atleticosucre.test');
+     (select g.id from guardians g where g.last_names ilike '%prueba%');
    ```
 5. **Pagos de prueba.** En **Admin → Pagos**, rechaza con motivo "Prueba" los pagos reportados por cuentas de prueba, para
    que no sumen en los totales ni en el CSV.

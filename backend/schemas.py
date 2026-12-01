@@ -10,21 +10,13 @@ from pydantic import (
     AfterValidator,
     BaseModel,
     ConfigDict,
-    EmailStr,
     Field,
     StringConstraints,
     field_validator,
     model_validator,
 )
 
-import email_validator
-
-# The test accounts use the reserved ".test" domain (profesor@atleticosucre.test …), which email-validator rejects
-# by default. Only that special-use name is allowed; mail to it is simply never delivered.
-if "test" in email_validator.SPECIAL_USE_DOMAIN_NAMES:
-    email_validator.SPECIAL_USE_DOMAIN_NAMES.remove("test")
-
-from enums import (  # noqa: E402
+from enums import (
     AttendanceStatus,
     BloodType,
     CategoryGender,
@@ -43,6 +35,8 @@ from enums import (  # noqa: E402
     Sex,
     TrainingShift,
 )
+from phones import normalize_phone
+from services.messages import DEFAULT_TEMPLATES
 
 # ---------------------------------------------------------------- reusable field types
 
@@ -104,6 +98,8 @@ def _strip_or_none(value: str | None) -> str | None:
 PersonName = Annotated[str, StringConstraints(min_length=2, max_length=80), AfterValidator(_name)]
 BirthDate = Annotated[date, AfterValidator(_birth_date)]
 Phone = Annotated[str, AfterValidator(_phone)]
+# Login identity of an account: normalized to +57XXXXXXXXXX
+LoginPhone = Annotated[str, AfterValidator(normalize_phone)]
 Document = Annotated[str, AfterValidator(_document)]
 Password = Annotated[str, StringConstraints(max_length=128), AfterValidator(_password)]
 ShortText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=2, max_length=160)]
@@ -201,17 +197,12 @@ class PlayerAdminUpdate(PlayerUpdate, PlayerSportsUpdate):
 
 
 class RegisterIn(BaseModel):
-    email: EmailStr
+    """The account's login is the guardian's WhatsApp number (guardian.phone)."""
     password: Password
     guardian: GuardianIn
     players: list[PlayerIn] = Field(min_length=1, max_length=6)
     accept_data_policy: bool = Field(description="Autorización de tratamiento de datos (Ley 1581 de 2012). Obligatoria.")
     accept_image_use: bool = Field(default=False, description="Autorización de uso de imagen del deportista. Opcional.")
-
-    @field_validator("email")
-    @classmethod
-    def lower_email(cls, value: str) -> str:
-        return value.lower()
 
     @model_validator(mode="after")
     def check_consent_and_duplicates(self) -> Self:
@@ -228,23 +219,8 @@ class RegisterIn(BaseModel):
 # ---------------------------------------------------------------- auth
 
 class LoginIn(BaseModel):
-    email: EmailStr
+    phone: LoginPhone = Field(description="Celular (WhatsApp): 3218543957, 321 854 3957 o +57 321 854 3957")
     password: str = Field(min_length=1, max_length=128)
-
-    @field_validator("email")
-    @classmethod
-    def lower_email(cls, value: str) -> str:
-        return value.lower()
-
-
-class ForgotPasswordIn(BaseModel):
-    email: EmailStr
-
-
-class ResetPasswordIn(BaseModel):
-    email: EmailStr
-    code: Annotated[str, StringConstraints(pattern=r"^\d{6}$")]
-    new_password: Password
 
 
 class ChangePasswordIn(BaseModel):
@@ -254,7 +230,7 @@ class ChangePasswordIn(BaseModel):
 
 class UserOut(ORMModel):
     id: int
-    email: str
+    phone: str | None
     role: str
     is_admin: bool
     is_active: bool
@@ -357,13 +333,48 @@ class CoachOut(ORMModel):
     display_order: int
     is_public: bool
     has_account: bool = False
-    email: str | None = None
+    user_id: int | None = None
+    phone: str | None = None
     account_active: bool | None = None
 
 
 class CoachAccountIn(BaseModel):
-    email: EmailStr
+    phone: LoginPhone
     password: Password
+
+
+class AccountPhoneIn(BaseModel):
+    phone: LoginPhone
+
+
+class TemporaryPasswordOut(BaseModel):
+    password: str
+    phone: str
+    whatsapp_url: str = Field(description="wa.me con el mensaje listo para enviar la clave temporal")
+
+
+class WhatsAppMessageOut(BaseModel):
+    text: str
+    whatsapp_url: str
+
+
+class ReminderOut(BaseModel):
+    key: str = Field(description="Identifica el recordatorio (tipo:deportista:periodo)")
+    kind: str = Field(description="upcoming | overdue | rejected")
+    player_id: int
+    player_name: str
+    category_name: str | None
+    guardian_name: str
+    guardian_phone: str
+    period_label: str
+    amount: int
+    detail: str
+    sent_today: bool
+    whatsapp_url: str
+
+
+class ReminderSentIn(BaseModel):
+    key: Annotated[str, StringConstraints(min_length=3, max_length=80, pattern=r"^[a-z]+:\d+:[\w-]+$")]
 
 
 # ---------------------------------------------------------------- player / guardian output
@@ -413,6 +424,7 @@ class GuardianBriefOut(ORMModel):
     full_name: str
     phone: str
     relationship_to_player: str
+    user_id: int | None = Field(default=None, description="Solo para el admin (generar clave temporal)")
 
 
 class PlayerDetailOut(PlayerOut):
@@ -434,7 +446,7 @@ class GuardianOut(ORMModel):
     neighborhood: str | None
     city: str
     relationship_to_player: str
-    email: str
+    user_id: int
 
 
 class ConsentOut(ORMModel):
@@ -689,10 +701,18 @@ class ClubSettingsIn(BaseModel):
     uniform_store: OptionalText = Field(default=None, max_length=200)
     data_policy_version: Annotated[str, StringConstraints(min_length=1, max_length=20)]
     data_policy_text: Annotated[str, StringConstraints(min_length=20)]
+    # WhatsApp templates; empty = default text (services/messages.py)
+    template_upcoming: OptionalText = Field(default=None, max_length=1000)
+    template_overdue: OptionalText = Field(default=None, max_length=1000)
+    template_rejected_payment: OptionalText = Field(default=None, max_length=1000)
+    template_enrollment_approved: OptionalText = Field(default=None, max_length=1000)
+    template_enrollment_rejected: OptionalText = Field(default=None, max_length=1000)
 
 
 class ClubSettingsOut(ORMModel, ClubSettingsIn):
-    pass
+    template_defaults: dict[str, str] = Field(
+        default_factory=lambda: dict(DEFAULT_TEMPLATES), description="Texto que se usa cuando una plantilla está vacía"
+    )
 
 
 class PublicClubOut(BaseModel):
