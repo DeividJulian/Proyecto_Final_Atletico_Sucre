@@ -10,22 +10,45 @@ and saves the password change date: the next login lifts the attempt lock-out of
 It never runs the seed nor ensure_admins; it only adds missing columns (the same safe migration Render runs).
 """
 import getpass
+import os
 import sys
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from urllib.parse import urlsplit
 
-from pydantic import TypeAdapter, ValidationError
-from sqlalchemy import select
-from sqlalchemy.orm import Session
 
-import config
-from enums import Role
-from models import Coach, Guardian, User
-from phones import normalize_phone
-from repositories import UserRepository
-from schemas import Password
-from security import hash_password
+def _check_database_url() -> None:
+    """Before loading anything: explain a wrong DATABASE_URL in Spanish instead of a long traceback."""
+    url = os.getenv("DATABASE_URL", "").strip().strip('"').strip("'").strip()
+    problems = []
+    if not url:
+        problems.append("No hay DATABASE_URL en esta ventana de CMD (se usaría la base local).")
+    elif not url.startswith(("postgresql://", "postgres://", "postgresql+psycopg://", "sqlite:")):
+        problems.append("La DATABASE_URL debe empezar por postgresql:// (cópiala completa de Supabase).")
+    elif any(mark in url for mark in ("[YOUR-PASSWORD]", "PEGA_AQUI", "TU_REF", "TU_CLAVE", "TU_REGION")):
+        problems.append("La DATABASE_URL todavía tiene un texto del ejemplo ([YOUR-PASSWORD], PEGA_AQUI, TU_…).")
+    elif url.startswith("postgres") and ("@" not in url or ".pooler.supabase.com" not in url):
+        problems.append("Usa la URL del Session pooler de Supabase (termina en .pooler.supabase.com:5432/postgres).")
+    if problems:
+        print("\n".join(problems))
+        print('Ejemplo: set "DATABASE_URL=postgresql://postgres.abcd1234:TuClave@aws-0-us-east-2.pooler.supabase.com:5432/postgres"')
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    _check_database_url()
+
+from pydantic import TypeAdapter, ValidationError  # noqa: E402
+from sqlalchemy import select  # noqa: E402
+from sqlalchemy.orm import Session  # noqa: E402
+
+import config  # noqa: E402
+from enums import Role  # noqa: E402
+from models import Coach, Guardian, User  # noqa: E402
+from phones import normalize_phone  # noqa: E402
+from repositories import UserRepository  # noqa: E402
+from schemas import Password  # noqa: E402
+from security import hash_password  # noqa: E402
 
 
 class ResetError(Exception):

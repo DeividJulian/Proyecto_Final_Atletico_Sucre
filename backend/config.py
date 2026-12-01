@@ -3,7 +3,7 @@ import hashlib
 import logging
 import os
 import re
-from urllib.parse import urlsplit
+from urllib.parse import quote, unquote, urlsplit
 
 from dotenv import load_dotenv
 
@@ -24,11 +24,25 @@ ENVIRONMENT = (os.getenv("ENVIRONMENT") or "production").strip().lower()
 IS_DEVELOPMENT = ENVIRONMENT == "development"
 
 
+def _encode_password(rest: str) -> str:
+    """user:password@host/db → the password URL-encoded, so @ # / ? : in it do not break the URL.
+
+    The host is after the LAST "@". Already encoded passwords stay the same (unquote, then quote).
+    """
+    userinfo, at, hostpart = rest.rpartition("@")
+    if not at or ":" not in userinfo:
+        return rest
+    user, _, password = userinfo.partition(":")
+    return f"{user}:{quote(unquote(password), safe='')}@{hostpart}"
+
+
 def _normalize_database_url(url: str) -> str:
     """Supabase shows postgresql://…; SQLAlchemy needs the psycopg (v3) driver name."""
-    for prefix in ("postgresql://", "postgres://"):
+    # Quotes typed inside the value (set "DATABASE_URL="..."" in CMD) are not part of the URL
+    url = url.strip().strip('"').strip("'").strip()
+    for prefix in ("postgresql://", "postgres://", "postgresql+psycopg://"):
         if url.startswith(prefix):
-            return "postgresql+psycopg://" + url[len(prefix):]
+            return "postgresql+psycopg://" + _encode_password(url[len(prefix):])
     return url
 
 
