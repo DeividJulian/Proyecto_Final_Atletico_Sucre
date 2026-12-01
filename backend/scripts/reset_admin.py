@@ -106,6 +106,35 @@ def _database_label() -> str:
     return f"PostgreSQL en {url.hostname}"
 
 
+PLACEHOLDERS = ("TU_REF", "TU_CLAVE", "TU_REGION")
+
+
+def _can_connect() -> bool:
+    """Checks the connection with a 15 s limit instead of waiting forever, and catches the example URL."""
+    from sqlalchemy import create_engine, text
+
+    if any(mark in config.DATABASE_URL.upper() for mark in PLACEHOLDERS):
+        print()
+        print("La DATABASE_URL todavía tiene las marcas del ejemplo (TU_REF, TU_CLAVE, TU_REGION).")
+        print("Copia la URL real en Supabase → Connect → Session pooler y vuelve a hacer el set.")
+        return False
+    if config.DATABASE_URL.startswith("sqlite"):
+        return True
+    print("Conectando (máximo 15 s)…")
+    try:
+        probe = create_engine(config.DATABASE_URL, connect_args={"connect_timeout": 15}, pool_pre_ping=False)
+        with probe.connect() as conn:
+            conn.execute(text("SELECT 1"))
+        probe.dispose()
+        return True
+    except Exception as error:  # noqa: BLE001 - explain any connection problem in Spanish
+        message = str(error).splitlines()[0][:200]
+        print()
+        print(f"No se pudo conectar a la base de datos: {message}")
+        print("Revisa la URL (Session pooler, puerto 5432) y la contraseña de la base en Supabase.")
+        return False
+
+
 def _ask(prompt: str) -> str:
     try:
         return input(prompt).strip()
@@ -121,6 +150,8 @@ def main() -> None:
     print(f"Base de datos: {_database_label()}")
     if _ask("¿Es la base correcta? Escribe SI para continuar: ").upper() != "SI":
         print("Cancelado.")
+        return
+    if not _can_connect():
         return
     apply_migrations(engine)  # adds the new columns if Render has not started the new version yet
 
