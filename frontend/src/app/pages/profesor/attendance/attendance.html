@@ -11,9 +11,9 @@
   @if (list.length === 0) {
     <p class="empty card">No tienes entrenamientos el {{ day() | date: 'EEEE d \'de\' MMMM' }}.</p>
   } @else {
-    <div class="sessions" role="list">
+    <div class="sessions" role="group" aria-label="Entrenamientos del día">
       @for (session of list; track session.session_id) {
-        <button type="button" role="listitem" class="session" [class.session--active]="selected()?.session_id === session.session_id" (click)="open(session)">
+        <button type="button" class="session" [attr.aria-pressed]="selected()?.session_id === session.session_id" [class.session--active]="selected()?.session_id === session.session_id" (click)="open(session)">
           <strong>{{ session.category_name }}</strong>
           <span>{{ time(session.start_time) }} – {{ time(session.end_time) }}</span>
           <small>📍 {{ session.venue_name }} · {{ label('trainingShift', session.shift) }}</small>

@@ -26,10 +26,10 @@ const SHIFTS: Record<string, string> = { morning: 'Mañana', afternoon: 'Tarde',
   selector: 'app-admin-catalog',
   imports: [CrudPage],
   template: `
-    <div class="chips" role="tablist" aria-label="Catálogo">
-      <button type="button" class="chip" role="tab" [attr.aria-pressed]="tab() === 'categorias'" (click)="tab.set('categorias')">Categorías</button>
-      <button type="button" class="chip" role="tab" [attr.aria-pressed]="tab() === 'sedes'" (click)="tab.set('sedes')">Sedes</button>
-      <button type="button" class="chip" role="tab" [attr.aria-pressed]="tab() === 'horarios'" (click)="tab.set('horarios')">Horarios</button>
+    <div class="chips" role="group" aria-label="Catálogo">
+      <button type="button" class="chip" [attr.aria-pressed]="tab() === 'categorias'" (click)="tab.set('categorias')">Categorías</button>
+      <button type="button" class="chip" [attr.aria-pressed]="tab() === 'sedes'" (click)="tab.set('sedes')">Sedes</button>
+      <button type="button" class="chip" [attr.aria-pressed]="tab() === 'horarios'" (click)="tab.set('horarios')">Horarios</button>
     </div>
     @switch (tab()) {
       @case ('categorias') { <app-crud-page [config]="categoryConfig" /> }
