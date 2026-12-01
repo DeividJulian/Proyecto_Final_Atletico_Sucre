@@ -17,7 +17,26 @@ class Labels {
     'forward': 'Delantero',
   };
 
+  static const _attendance = {'present': 'Asistió', 'absent': 'Faltó', 'late': 'Llegó tarde', 'excused': 'Excusa'};
+  static const _month = {
+    'paid': 'Pagado',
+    'in_review': 'En revisión',
+    'due': 'Por pagar',
+    'overdue': 'Vencido',
+    'not_enrolled': '—',
+    'grace': 'Mes de ingreso',
+    'upcoming': 'Próximo',
+  };
+  static const _payment = {'pending_verification': 'En revisión', 'verified': 'Verificado', 'rejected': 'Rechazado'};
+  static const _concept = {'enrollment': 'Inscripción', 'monthly': 'Mensualidad'};
+  static const _method = {'cash': 'Efectivo', 'nequi': 'Nequi'};
+
   static String enrollment(String value) => _enrollment[value] ?? value;
+  static String attendance(String value) => _attendance[value] ?? value;
+  static String month(String value) => _month[value] ?? value;
+  static String payment(String value) => _payment[value] ?? value;
+  static String concept(String value) => _concept[value] ?? value;
+  static String method(String value) => _method[value] ?? value;
   static String trainingShift(String value) => _trainingShift[value] ?? value;
   static String schoolShift(String value) => _schoolShift[value] ?? value;
   static String position(String? value) => value == null ? 'Sin definir' : (_position[value] ?? value);

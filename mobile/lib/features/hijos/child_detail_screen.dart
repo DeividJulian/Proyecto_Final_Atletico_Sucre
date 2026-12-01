@@ -5,11 +5,11 @@ import '../../core/labels.dart';
 import '../../core/theme.dart';
 import '../../data/models/player.dart';
 import '../../shared/widgets.dart';
+import 'child_tabs.dart';
 import 'children_providers.dart';
 import 'player_avatar.dart';
 
-/// Sheet of one child: schedule and venue of their shift, and their data.
-/// Attendance, payments and coach notes arrive in part 2 as more tabs.
+/// Sheet of one child in four tabs: schedule and data, attendance, payments (receipt by WhatsApp) and coach notes.
 class ChildDetailScreen extends ConsumerWidget {
   const ChildDetailScreen({super.key, required this.playerId});
 
@@ -18,25 +18,50 @@ class ChildDetailScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final detail = ref.watch(childDetailProvider(playerId));
-    return Scaffold(
-      appBar: AppBar(title: Text(detail.valueOrNull?.player.firstNames ?? 'Deportista')),
-      body: detail.when(
-        loading: () => const Center(child: CircularProgressIndicator(color: ClubColors.red)),
-        error: (error, _) => ErrorView(
-          message: error.toString(),
-          onRetry: () => ref.invalidate(childDetailProvider(playerId)),
+    return DefaultTabController(
+      length: 4,
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(detail.valueOrNull?.player.firstNames ?? 'Deportista'),
+          bottom: const TabBar(
+            isScrollable: true,
+            tabAlignment: TabAlignment.start,
+            labelColor: Colors.white,
+            unselectedLabelColor: Color(0xFFD9D6CF),
+            indicatorColor: ClubColors.gold,
+            tabs: [
+              Tab(text: 'Ficha y horario'),
+              Tab(text: 'Asistencia'),
+              Tab(text: 'Pagos'),
+              Tab(text: 'Observaciones'),
+            ],
+          ),
         ),
-        data: (data) => RefreshIndicator(
-          color: ClubColors.red,
-          onRefresh: () => ref.refresh(childDetailProvider(playerId).future),
-          child: ListView(
-            padding: const EdgeInsets.all(16),
+        body: detail.when(
+          loading: () => const Center(child: CircularProgressIndicator(color: ClubColors.red)),
+          error: (error, _) => ErrorView(
+            message: error.toString(),
+            onRetry: () => ref.invalidate(childDetailProvider(playerId)),
+          ),
+          data: (data) => TabBarView(
             children: [
-              _Header(player: data.player),
-              const SizedBox(height: 16),
-              _ScheduleCard(detail: data),
-              const SizedBox(height: 16),
-              _DataCard(detail: data),
+              RefreshIndicator(
+                color: ClubColors.red,
+                onRefresh: () => ref.refresh(childDetailProvider(playerId).future),
+                child: ListView(
+                  padding: const EdgeInsets.all(16),
+                  children: [
+                    _Header(player: data.player),
+                    const SizedBox(height: 16),
+                    _ScheduleCard(detail: data),
+                    const SizedBox(height: 16),
+                    _DataCard(detail: data),
+                  ],
+                ),
+              ),
+              AttendanceTab(playerId: playerId),
+              PaymentsTab(player: data.player),
+              NotesTab(playerId: playerId),
             ],
           ),
         ),

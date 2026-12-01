@@ -29,6 +29,11 @@ class ChildrenScreen extends ConsumerWidget {
         ),
         actions: [
           IconButton(
+            tooltip: 'Avisos',
+            icon: const Icon(Icons.campaign_outlined),
+            onPressed: () => context.push('/avisos'),
+          ),
+          IconButton(
             tooltip: 'Cerrar sesión',
             icon: const Icon(Icons.logout),
             onPressed: () => ref.read(authControllerProvider.notifier).logout(),

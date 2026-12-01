@@ -30,9 +30,9 @@ class AuthController extends AsyncNotifier<SessionUser?> {
     }
   }
 
-  Future<void> login(String email, String password) async {
+  Future<void> login(String phone, String password) async {
     await ref.read(serverStatusProvider.notifier).ensureAwake();
-    final user = await ref.read(authRepositoryProvider).login(email, password);
+    final user = await ref.read(authRepositoryProvider).login(phone, password);
     if (!user.isParent) {
       await ref.read(authRepositoryProvider).logout();
       throw ApiException(parentsOnlyMessage);
@@ -44,6 +44,12 @@ class AuthController extends AsyncNotifier<SessionUser?> {
     await ref.read(serverStatusProvider.notifier).ensureAwake();
     final user = await ref.read(authRepositoryProvider).register(payload);
     state = AsyncData(user);
+  }
+
+  Future<void> changePassword(String currentPassword, String newPassword) async {
+    await ref.read(authRepositoryProvider).changePassword(currentPassword, newPassword);
+    final user = state.valueOrNull;
+    if (user != null) state = AsyncData(user.copyWith(mustChangePassword: false));
   }
 
   Future<void> logout() => _signOut();

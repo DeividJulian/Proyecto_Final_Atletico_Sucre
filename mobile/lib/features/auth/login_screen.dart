@@ -15,7 +15,7 @@ class LoginScreen extends ConsumerStatefulWidget {
 
 class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _form = GlobalKey<FormState>();
-  final _email = TextEditingController();
+  final _phone = TextEditingController();
   final _password = TextEditingController();
   bool _loading = false;
   bool _showPassword = false;
@@ -23,7 +23,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   @override
   void dispose() {
-    _email.dispose();
+    _phone.dispose();
     _password.dispose();
     super.dispose();
   }
@@ -35,7 +35,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       _error = null;
     });
     try {
-      await ref.read(authControllerProvider.notifier).login(_email.text, _password.text);
+      await ref.read(authControllerProvider.notifier).login(_phone.text, _password.text);
       // The router takes the parent to "Mis hijos"
     } catch (error) {
       if (mounted) setState(() => _error = error.toString());
@@ -77,7 +77,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           children: [
                             const Text('Ingresar',
                                 style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
-                            const Text('Padres de familia del club', style: TextStyle(color: ClubColors.gray)),
+                            const Text('Entra con tu número de WhatsApp', style: TextStyle(color: ClubColors.gray)),
                             const SizedBox(height: 16),
                             if (_error != null) ...[
                               Container(
@@ -92,12 +92,15 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                               const SizedBox(height: 12),
                             ],
                             TextFormField(
-                              controller: _email,
-                              keyboardType: TextInputType.emailAddress,
-                              autofillHints: const [AutofillHints.email],
+                              controller: _phone,
+                              keyboardType: TextInputType.phone,
+                              autofillHints: const [AutofillHints.telephoneNumberNational],
                               textInputAction: TextInputAction.next,
-                              decoration: const InputDecoration(labelText: 'Correo'),
-                              validator: Validators.email,
+                              decoration: const InputDecoration(
+                                labelText: 'Celular (WhatsApp)',
+                                hintText: '321 854 3957',
+                              ),
+                              validator: Validators.phone,
                             ),
                             const SizedBox(height: 12),
                             TextFormField(

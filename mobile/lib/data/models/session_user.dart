@@ -1,8 +1,8 @@
-/// User of /auth/login and /auth/me.
+/// User of /auth/login and /auth/me. Every account logs in with its WhatsApp number.
 class SessionUser {
   const SessionUser({
     required this.id,
-    required this.email,
+    required this.phone,
     required this.role,
     required this.isAdmin,
     required this.mustChangePassword,
@@ -10,9 +10,13 @@ class SessionUser {
   });
 
   final int id;
-  final String email;
+
+  /// "+57XXXXXXXXXX"
+  final String? phone;
   final String role;
   final bool isAdmin;
+
+  /// True after the club sent a temporary password: the app asks for a new one first.
   final bool mustChangePassword;
   final String displayName;
 
@@ -20,9 +24,18 @@ class SessionUser {
 
   String get firstName => displayName.split(' ').first;
 
+  SessionUser copyWith({bool? mustChangePassword}) => SessionUser(
+        id: id,
+        phone: phone,
+        role: role,
+        isAdmin: isAdmin,
+        mustChangePassword: mustChangePassword ?? this.mustChangePassword,
+        displayName: displayName,
+      );
+
   factory SessionUser.fromJson(Map<String, dynamic> json) => SessionUser(
         id: json['id'] as int,
-        email: json['email'] as String,
+        phone: json['phone'] as String?,
         role: json['role'] as String,
         isAdmin: json['is_admin'] as bool? ?? false,
         mustChangePassword: json['must_change_password'] as bool? ?? false,

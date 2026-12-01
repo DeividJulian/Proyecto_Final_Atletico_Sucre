@@ -12,13 +12,11 @@ void main() {
       expect(Validators.normalizePhone('+57 321 854 3957'), '3218543957');
     });
 
-    test('documents, names, email and password', () {
+    test('documents, names and password', () {
       expect(Validators.document('1.085.333.444'), isNull);
       expect(Validators.document('12'), isNotNull);
       expect(Validators.personName('María José Ñañez'), isNull);
       expect(Validators.personName('Juan123'), 'Solo letras, espacios, apóstrofo y guion.');
-      expect(Validators.email('padre@club.co'), isNull);
-      expect(Validators.email('padre@'), 'Escribe un correo válido.');
       expect(Validators.password('corta1'), 'La contraseña debe tener al menos 8 caracteres.');
       expect(Validators.password('solamenteletras'), 'La contraseña debe tener letras y números.');
       expect(Validators.password('Clave2026'), isNull);
@@ -46,6 +44,9 @@ void main() {
       expect(Labels.enrollment('pending'), 'Pendiente de aprobación');
       expect(Labels.trainingShift('afternoon'), 'Jornada tarde');
       expect(Labels.position(null), 'Sin definir');
+      expect(Labels.attendance('late'), 'Llegó tarde');
+      expect(Labels.month('overdue'), 'Vencido');
+      expect(Labels.payment('pending_verification'), 'En revisión');
     });
   });
 }

@@ -1,16 +1,9 @@
 /// Same rules and Spanish messages as the backend (schemas.py) and the website.
 class Validators {
   static final _name = RegExp(r"^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ' .-]+$");
-  static final _email = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
 
   static String? required(String? value) =>
       (value == null || value.trim().isEmpty) ? 'Este campo es obligatorio.' : null;
-
-  static String? email(String? value) {
-    final empty = required(value);
-    if (empty != null) return empty;
-    return _email.hasMatch(value!.trim()) ? null : 'Escribe un correo válido.';
-  }
 
   static String? personName(String? value, {int min = 2}) {
     final empty = required(value);

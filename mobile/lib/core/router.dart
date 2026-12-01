@@ -2,9 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../features/auth/account_screens.dart';
 import '../features/auth/auth_controller.dart';
-import '../features/auth/coming_soon_screen.dart';
 import '../features/auth/login_screen.dart';
+import '../features/avisos/announcements_screen.dart';
 import '../features/hijos/child_detail_screen.dart';
 import '../features/hijos/children_screen.dart';
 import 'theme.dart';
@@ -24,16 +25,20 @@ final routerProvider = Provider<GoRouter>((ref) {
       final auth = ref.read(authControllerProvider);
       final path = state.matchedLocation;
       if (auth.isLoading && !auth.hasValue) return path == '/inicio' ? null : '/inicio';
-      final signedIn = auth.valueOrNull != null;
-      if (!signedIn) return _publicPaths.contains(path) ? null : '/login';
-      if (_publicPaths.contains(path) || path == '/inicio') return '/hijos';
+      final user = auth.valueOrNull;
+      if (user == null) return _publicPaths.contains(path) ? null : '/login';
+      // Logged in with a temporary password sent by WhatsApp: a new password comes first
+      if (user.mustChangePassword) return path == '/cambiar-clave' ? null : '/cambiar-clave';
+      if (_publicPaths.contains(path) || path == '/inicio' || path == '/cambiar-clave') return '/hijos';
       return null;
     },
     routes: [
       GoRoute(path: '/inicio', builder: (_, __) => const _SplashScreen()),
       GoRoute(path: '/login', builder: (_, __) => const LoginScreen()),
-      GoRoute(path: '/registro', builder: (_, __) => const ComingSoonScreen(title: 'Inscribe a tu hijo')),
-      GoRoute(path: '/recuperar-clave', builder: (_, __) => const ComingSoonScreen(title: 'Recuperar contraseña')),
+      GoRoute(path: '/registro', builder: (_, __) => const RegisterScreen()),
+      GoRoute(path: '/recuperar-clave', builder: (_, __) => const RecoverPasswordScreen()),
+      GoRoute(path: '/cambiar-clave', builder: (_, __) => const ChangePasswordScreen()),
+      GoRoute(path: '/avisos', builder: (_, __) => const AnnouncementsScreen()),
       GoRoute(path: '/hijos', builder: (_, __) => const ChildrenScreen()),
       GoRoute(
         path: '/hijos/:id',

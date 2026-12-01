@@ -96,15 +96,17 @@ void main() {
   });
 
   group('AuthRepository', () {
-    test('login stores the token; restore clears it when it expired', () async {
+    test('login with the phone stores the token; restore clears it when it expired', () async {
       final tokens = MemoryTokenStorage();
+      Map<String, dynamic>? sent;
       final api = ApiClient(tokens, baseUrl: _base, client: MockClient((request) async {
         if (request.url.path == '/auth/login') {
+          sent = jsonDecode(request.body) as Map<String, dynamic>;
           return _json({
             'access_token': 'jwt-1',
             'token_type': 'bearer',
             'user': {
-              'id': 7, 'email': 'padre@test.com', 'role': 'parent', 'is_admin': false, 'is_active': true,
+              'id': 7, 'phone': '+573000000001', 'role': 'parent', 'is_admin': false, 'is_active': true,
               'must_change_password': false, 'display_name': 'Andrea Gómez',
             },
           });
@@ -113,7 +115,9 @@ void main() {
       }));
       final repository = AuthRepository(api, tokens);
 
-      final user = await repository.login(' Padre@Test.com ', 'Clave2026');
+      final user = await repository.login(' 300 000 0001 ', 'Clave2026');
+      expect(sent, {'phone': '300 000 0001', 'password': 'Clave2026'});
+      expect(user.phone, '+573000000001');
       expect(user.isParent, isTrue);
       expect(user.firstName, 'Andrea');
       expect(await tokens.read(), 'jwt-1');

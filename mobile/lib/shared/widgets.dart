@@ -135,3 +135,21 @@ class InfoRow extends StatelessWidget {
     );
   }
 }
+
+/// Green WhatsApp button used across the app.
+class WhatsAppButton extends StatelessWidget {
+  const WhatsAppButton({super.key, required this.label, required this.onPressed});
+
+  final String label;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return FilledButton.icon(
+      style: FilledButton.styleFrom(backgroundColor: ClubColors.whatsapp, foregroundColor: Colors.white),
+      icon: const Icon(Icons.chat),
+      label: Text(label),
+      onPressed: onPressed,
+    );
+  }
+}

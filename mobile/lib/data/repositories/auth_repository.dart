@@ -11,10 +11,11 @@ class AuthRepository {
   final ApiClient _api;
   final TokenStorage _tokens;
 
-  Future<SessionUser> login(String email, String password) async {
+  /// [phone] as the parent typed it ("321 854 3957", "+57…"); the API normalizes it.
+  Future<SessionUser> login(String phone, String password) async {
     final answer = await _api.post(
       '/auth/login',
-      {'email': email.trim().toLowerCase(), 'password': password},
+      {'phone': phone.trim(), 'password': password},
       auth: false,
     ) as Map<String, dynamic>;
     return _start(answer);
@@ -41,13 +42,10 @@ class AuthRepository {
     }
   }
 
-  Future<void> forgotPassword(String email) =>
-      _api.post('/auth/password/forgot', {'email': email.trim().toLowerCase()}, auth: false);
-
-  Future<void> resetPassword(String email, String code, String newPassword) => _api.post(
-        '/auth/password/reset',
-        {'email': email.trim().toLowerCase(), 'code': code, 'new_password': newPassword},
-        auth: false,
+  /// Also used after a temporary password sent by the club over WhatsApp.
+  Future<void> changePassword(String currentPassword, String newPassword) => _api.post(
+        '/auth/password/change',
+        {'current_password': currentPassword, 'new_password': newPassword},
       );
 
   Future<void> logout() => _tokens.clear();

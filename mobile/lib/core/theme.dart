@@ -14,6 +14,8 @@ class ClubColors {
   static const success = Color(0xFF15803D);
   static const successSoft = Color(0xFFE3F5EA);
   static const redSoft = Color(0xFFFDE8E7);
+  /// WhatsApp green, dark enough for white text (contrast 5.4:1).
+  static const whatsapp = Color(0xFF0F7A3D);
 }
 
 ThemeData buildTheme() {

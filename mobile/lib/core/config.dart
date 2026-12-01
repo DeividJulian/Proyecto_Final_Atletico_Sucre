@@ -18,4 +18,7 @@ class AppConfig {
 
   /// Club WhatsApp (also comes from /public/club; this is the fallback).
   static const String whatsapp = '573218543957';
+
+  /// The website: sign-up of new families opens here (same 4-step form, kept in one place).
+  static const String webUrl = 'https://proyecto-final-atletico-sucre.vercel.app';
 }
