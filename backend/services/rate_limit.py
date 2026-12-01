@@ -42,7 +42,8 @@ def _wait_text(seconds: int) -> str:
 
 
 class RateLimiter:
-    def __init__(self, clock=time.monotonic):
+    def __init__(self, clock=time.time):
+        """clock: wall-clock seconds, so a hit can be compared with a password change saved in the database."""
         self._clock = clock
         self._hits: dict[tuple[str, str], deque[float]] = {}
         self._lock = threading.Lock()
@@ -61,6 +62,12 @@ class RateLimiter:
             if len(bucket) < rule.limit:
                 return 0
             return max(1, math.ceil(bucket[0] + rule.window_seconds - now))
+
+    def first_hit(self, rule: Rule, key: str) -> float | None:
+        """Time of the oldest hit still counted for the key (None when there is none)."""
+        with self._lock:
+            bucket = self._bucket(rule, key, self._clock())
+            return bucket[0] if bucket else None
 
     def hit(self, rule: Rule, key: str) -> None:
         with self._lock:

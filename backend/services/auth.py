@@ -130,4 +130,5 @@ class AuthService:
             raise BadRequest("La contraseña actual no es correcta.")
         user.password_hash = hash_password(data.new_password)
         user.must_change_password = False
+        user.password_changed_at = _now()
         self.session.commit()

@@ -1,5 +1,6 @@
 """Account help without email: the admin generates a temporary password and sends it by WhatsApp."""
 import logging
+from datetime import datetime, timezone
 
 from sqlalchemy.orm import Session
 
@@ -31,6 +32,7 @@ class AccountService:
         generated = temporary_password()
         user.password_hash = hash_password(generated.password)
         user.must_change_password = True
+        user.password_changed_at = datetime.now(timezone.utc)
         self.session.commit()
         logger.info("Admin %s generated a temporary password for user %s", admin.id, user.id)
         return TemporaryPasswordOut(

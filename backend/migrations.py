@@ -18,6 +18,7 @@ logger = logging.getLogger("atletico.migrations")
 NEW_COLUMNS: list[tuple[str, str, str]] = [
     # Login by WhatsApp number instead of email
     ("users", "phone", "VARCHAR(16)"),
+    ("users", "password_changed_at", "TIMESTAMP WITH TIME ZONE"),
     ("club_settings", "template_upcoming", "TEXT"),
     ("club_settings", "template_overdue", "TEXT"),
     ("club_settings", "template_rejected_payment", "TEXT"),

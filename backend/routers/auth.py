@@ -3,6 +3,8 @@
 There is no password recovery by email: the parent writes to the club by WhatsApp and an admin generates a
 temporary password (POST /admin/users/{id}/temporary-password).
 """
+from datetime import timezone
+
 from fastapi import APIRouter, Depends, Request, status
 
 from dependencies import get_auth_service
@@ -52,6 +54,7 @@ def register(data: RegisterIn, request: Request, service: AuthService = Depends(
 )
 def login(data: LoginIn, request: Request, service: AuthService = Depends(get_auth_service)):
     phone, ip = data.phone, client_ip(request)
+    _lift_lockout_after_password_change(service, phone)
     limiter.check("Demasiados intentos fallidos de inicio de sesión.", (LOGIN_BY_PHONE, phone), (LOGIN_BY_IP, ip))
     try:
         user = service.login(phone, data.password)
@@ -61,6 +64,20 @@ def login(data: LoginIn, request: Request, service: AuthService = Depends(get_au
         raise
     limiter.reset(LOGIN_BY_PHONE, phone)
     return TokenOut(access_token=create_token(user), user=user_out(user))
+
+
+def _lift_lockout_after_password_change(service: AuthService, phone: str) -> None:
+    """If the password was changed after the lock-out started (temporary password, emergency script, own change),
+    the old failed attempts no longer count for that phone."""
+    started = limiter.first_hit(LOGIN_BY_PHONE, phone)
+    if started is None:
+        return
+    user = service.users.get_by_phone(phone)
+    changed = user.password_changed_at if user else None
+    if changed is not None:
+        changed = changed if changed.tzinfo else changed.replace(tzinfo=timezone.utc)
+        if changed.timestamp() > started:
+            limiter.reset(LOGIN_BY_PHONE, phone)
 
 
 @router.get("/me", response_model=UserOut, summary="Usuario de la sesión actual")
