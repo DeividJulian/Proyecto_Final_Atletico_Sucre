@@ -41,26 +41,15 @@ export class AuthService {
   readonly homeUrl = computed(() => (this.role() ? HOME_BY_ROLE[this.role()!] : '/ingresar'));
   readonly mustChangePassword = computed(() => this.userState()?.must_change_password === true);
 
-  login(email: string, password: string): Observable<TokenResponse> {
+  /** phone as the user typed it ("321 854 3957", "+57…"); the API normalizes it. */
+  login(phone: string, password: string): Observable<TokenResponse> {
     return this.http
-      .post<TokenResponse>(`${API_URL}/auth/login`, { email: email.trim().toLowerCase(), password })
+      .post<TokenResponse>(`${API_URL}/auth/login`, { phone: phone.trim(), password })
       .pipe(tap((answer) => this.startSession(answer)));
   }
 
   register(data: RegisterInput): Observable<TokenResponse> {
     return this.http.post<TokenResponse>(`${API_URL}/auth/register`, data).pipe(tap((answer) => this.startSession(answer)));
-  }
-
-  forgotPassword(email: string): Observable<Message> {
-    return this.http.post<Message>(`${API_URL}/auth/password/forgot`, { email: email.trim().toLowerCase() });
-  }
-
-  resetPassword(email: string, code: string, newPassword: string): Observable<Message> {
-    return this.http.post<Message>(`${API_URL}/auth/password/reset`, {
-      email: email.trim().toLowerCase(),
-      code,
-      new_password: newPassword,
-    });
   }
 
   changePassword(currentPassword: string, newPassword: string): Observable<Message> {

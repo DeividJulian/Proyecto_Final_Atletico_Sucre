@@ -37,7 +37,7 @@ def init_database() -> None:
     Base.metadata.create_all(bind=engine)
     apply_migrations(engine)
     with SessionLocal() as session:
-        ensure_admins(session)  # the 2 admins from ADMIN_EMAILS
+        ensure_admins(session)  # the 2 admins from ADMIN_PHONES
 
 
 @asynccontextmanager
@@ -53,7 +53,8 @@ ERROR_TEXT = {
     404: "El recurso no existe o no pertenece al usuario",
     409: "Conflicto con los datos actuales (duplicado, ya aprobado, etc.)",
     422: "Datos de entrada inválidos",
-    502: "Falló un servicio externo (correo o almacenamiento)",
+    429: "Demasiados intentos; esperar los minutos que indica el mensaje",
+    502: "Falló un servicio externo (almacenamiento de archivos)",
 }
 
 
@@ -95,6 +96,34 @@ def health() -> HealthOut:
     return HealthOut(status="ok")
 
 
+# ---------- security headers (the API only answers JSON; /docs needs the Swagger assets from its CDN)
+
+SECURITY_HEADERS = {
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "no-referrer",
+    "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+    "Cross-Origin-Opener-Policy": "same-origin",
+}
+DOCS_PATHS = ("/docs", "/redoc", "/openapi.json")
+PRIVATE_PATHS = ("/me", "/coach", "/admin", "/auth")
+
+
+@app.middleware("http")
+async def security_headers(request: Request, call_next):
+    response = await call_next(request)
+    for key, value in SECURITY_HEADERS.items():
+        response.headers.setdefault(key, value)
+    path = request.url.path
+    if not path.startswith(DOCS_PATHS):
+        response.headers.setdefault("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'")
+    if not config.IS_DEVELOPMENT:
+        response.headers.setdefault("Strict-Transport-Security", "max-age=63072000; includeSubDomains")
+    if path.startswith(PRIVATE_PATHS):
+        response.headers.setdefault("Cache-Control", "no-store")  # personal data must not stay in caches
+    return response
+
+
 # ---------- request log
 
 @app.middleware("http")
@@ -109,7 +138,7 @@ async def log_requests(request: Request, call_next):
 # ---------- uniform errors: always {"detail": "texto en español"}
 
 FIELD_NAMES = {
-    "email": "correo", "password": "contraseña", "new_password": "nueva contraseña", "first_names": "nombres",
+    "phone": "celular", "password": "contraseña", "new_password": "nueva contraseña", "first_names": "nombres",
     "last_names": "apellidos", "document_number": "número de documento", "document_type": "tipo de documento",
     "phone": "celular", "alt_phone": "otro celular", "address": "dirección", "birth_date": "fecha de nacimiento",
     "sex": "sexo", "school_name": "colegio", "school_shift": "jornada escolar", "eps": "EPS",
@@ -155,8 +184,6 @@ def _message(error: dict) -> str:
         "bool_parsing": "{f}: debe ser verdadero o falso.",
         "json_invalid": "El cuerpo de la solicitud no es un JSON válido.",
     }
-    if "email" in kind or (field == "correo" and kind != "missing"):
-        return "El correo no es válido."
     template = templates.get(kind, "{f}: valor inválido.")
     return template.format(f=field or "dato", **{k: v for k, v in ctx.items() if isinstance(v, (str, int, float))})
 
@@ -169,7 +196,9 @@ async def validation_handler(_request: Request, exc: RequestValidationError):
 
 @app.exception_handler(DomainError)
 async def domain_handler(_request: Request, exc: DomainError):
-    return JSONResponse(status_code=exc.status_code, content={"detail": exc.detail})
+    retry_after = getattr(exc, "retry_after", None)
+    headers = {"Retry-After": str(retry_after)} if retry_after else None
+    return JSONResponse(status_code=exc.status_code, content={"detail": exc.detail}, headers=headers)
 
 
 @app.exception_handler(StarletteHTTPException)

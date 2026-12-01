@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from enums import Role
 from models import AppRelease, ClubSettings, Coach, News, User
 from repositories import AppReleaseRepository, CoachRepository, NewsRepository, SettingsRepository, UserRepository
-from schemas import AppReleaseIn, ClubSettingsIn, CoachAccountIn, CoachIn, CoachOut, NewsIn, PublicClubOut
+from schemas import AccountPhoneIn, AppReleaseIn, ClubSettingsIn, CoachAccountIn, CoachIn, CoachOut, NewsIn, PublicClubOut
 from security import hash_password
 from services.errors import Conflict, NotFound
 from services.presenters import whatsapp_url
@@ -32,7 +32,8 @@ def coach_out(coach: Coach) -> CoachOut:
         display_order=coach.display_order,
         is_public=coach.is_public,
         has_account=coach.user_id is not None,
-        email=coach.user.email if coach.user else None,
+        user_id=coach.user_id,
+        phone=coach.user.phone if coach.user else None,
         account_active=coach.user.is_active if coach.user else None,
     )
 
@@ -60,16 +61,30 @@ class CoachService:
         return coach
 
     def create_account(self, coach_id: int, data: CoachAccountIn) -> Coach:
-        """Gives a public coach profile a login (role coach, never admin: admins only come from ADMIN_EMAILS)."""
+        """Gives a public coach profile a login (role coach, never admin: admins only come from ADMIN_PHONES)."""
         coach = self._coach(coach_id)
         if coach.user_id is not None:
             raise Conflict("Este profesor ya tiene una cuenta.")
-        if self.users.get_by_email(data.email):
-            raise Conflict("Ya existe una cuenta con ese correo.")
+        if self.users.get_by_phone(data.phone):
+            raise Conflict("Ya existe una cuenta con ese celular.")
         user = self.users.add(
-            User(email=data.email.lower(), password_hash=hash_password(data.password), role=Role.COACH, must_change_password=True)
+            User(phone=data.phone, password_hash=hash_password(data.password), role=Role.COACH, must_change_password=True)
         )
         coach.user_id = user.id
+        self.session.commit()
+        return coach
+
+    def set_account_phone(self, coach_id: int, data: AccountPhoneIn) -> Coach:
+        """Changes the login phone of a coach account (also for old accounts created with email)."""
+        coach = self._coach(coach_id)
+        if coach.user is None:
+            raise NotFound("Este profesor no tiene cuenta.")
+        other = self.users.get_by_phone(data.phone)
+        if other is not None and other.id != coach.user.id:
+            raise Conflict("Ya existe una cuenta con ese celular.")
+        if coach.user.is_admin:
+            raise Conflict("El celular de un administrador se configura en ADMIN_PHONES (Render).")
+        coach.user.phone = data.phone
         self.session.commit()
         return coach
 
@@ -78,7 +93,7 @@ class CoachService:
         if coach.user is None:
             raise NotFound("Este profesor no tiene cuenta.")
         if coach.user.is_admin and not active:
-            raise Conflict("No se puede desactivar a un administrador desde aquí (se configura en ADMIN_EMAILS).")
+            raise Conflict("No se puede desactivar a un administrador desde aquí (se configura en ADMIN_PHONES).")
         coach.user.is_active = active
         self.session.commit()
         return coach

@@ -44,7 +44,6 @@ export class Register implements OnInit {
 
   protected readonly account = new FormGroup(
     {
-      email: new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.email] }),
       password: new FormControl('', { nonNullable: true, validators: [Validators.required, strongPassword] }),
       confirm: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
     },
@@ -122,10 +121,9 @@ export class Register implements OnInit {
       this.error.set('No pudimos conectar con el servidor. Intenta de nuevo en un momento.');
       return;
     }
-    const { email, password } = this.account.getRawValue();
+    const { password } = this.account.getRawValue();
     this.auth
       .register({
-        email: email.trim().toLowerCase(),
         password,
         guardian: guardianPayload(this.guardian),
         players: this.players.controls.map((form) => playerPayload(form)),
@@ -134,7 +132,7 @@ export class Register implements OnInit {
       })
       .subscribe({
         next: () => {
-          this.notify.success('¡Registro enviado! El club revisará la inscripción y te avisará cuando sea aprobada.');
+          this.notify.success('¡Registro enviado! El club revisará la inscripción y te avisará por WhatsApp cuando sea aprobada.');
           void this.router.navigateByUrl('/padre');
         },
         error: (err) => {

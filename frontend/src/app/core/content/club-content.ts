@@ -63,19 +63,19 @@ export interface Uniform {
 }
 
 export const UNIFORMS: Uniform[] = [
-  { title: 'Uniforme principal', description: 'Camiseta y pantaloneta blancas', price: 50000, image: '/img/uniformes/uniforme_principal.jpg' },
-  { title: 'Uniforme alternativo', description: 'Camiseta y pantaloneta rojas', price: 50000, image: '/img/uniformes/uniforme_alternativo.jpg' },
-  { title: 'Entrenamiento', description: 'Camiseta y pantaloneta azules', price: 50000, image: '/img/uniformes/uniforme_entrenamiento.jpg' },
-  { title: 'Portero', description: 'Uniforme para porteros', price: 50000, image: '/img/uniformes/uniforme_portero.jpg' },
-  { title: 'Alternativo 2', description: 'Uniforme completo', price: 50000, image: '/img/uniformes/uniforme_alternativo_2.jpg' },
-  { title: 'Mochila', description: 'Roja y negra', price: 40000, image: '/img/uniformes/mochila.jpg' },
+  { title: 'Uniforme principal', description: 'Camiseta y pantaloneta blancas', price: 50000, image: '/img/uniformes/uniforme_principal.webp' },
+  { title: 'Uniforme alternativo', description: 'Camiseta y pantaloneta rojas', price: 50000, image: '/img/uniformes/uniforme_alternativo.webp' },
+  { title: 'Entrenamiento', description: 'Camiseta y pantaloneta azules', price: 50000, image: '/img/uniformes/uniforme_entrenamiento.webp' },
+  { title: 'Portero', description: 'Uniforme para porteros', price: 50000, image: '/img/uniformes/uniforme_portero.webp' },
+  { title: 'Alternativo 2', description: 'Uniforme completo', price: 50000, image: '/img/uniformes/uniforme_alternativo_2.webp' },
+  { title: 'Mochila', description: 'Roja y negra', price: 40000, image: '/img/uniformes/mochila.webp' },
 ];
 
 export const ANDROID_STEPS = [
   'Toca "Descargar APK" desde tu celular Android (o escanea el código QR).',
   'Abre el archivo descargado. Si Android lo bloquea, toca "Configuración".',
   'Activa "Permitir de esta fuente" (orígenes desconocidos) para tu navegador.',
-  'Vuelve atrás, toca "Instalar" y abre la app con tu correo y contraseña.',
+  'Vuelve atrás, toca "Instalar" y abre la app con tu celular y contraseña.',
 ];
 
 export interface NavLink {

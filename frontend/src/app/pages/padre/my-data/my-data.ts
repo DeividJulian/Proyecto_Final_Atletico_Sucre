@@ -19,7 +19,7 @@ import { GuardianFields } from '../../../shared/forms/guardian-fields';
     @if (form) {
       <section class="card">
         <h2 class="title">Mis datos de acudiente</h2>
-        <p class="field-hint">Correo de la cuenta: <strong>{{ guardian()?.email }}</strong>. El documento no se puede cambiar desde aquí.</p>
+        <p class="field-hint">Tu <strong>celular</strong> es también tu usuario para ingresar: si lo cambias, entra con el número nuevo. El documento no se puede cambiar desde aquí.</p>
         <app-guardian-fields [form]="form" />
         <div class="form-actions">
           <button type="button" class="btn btn--primary" (click)="save()" [disabled]="saving()">{{ saving() ? 'Guardando…' : 'Guardar cambios' }}</button>

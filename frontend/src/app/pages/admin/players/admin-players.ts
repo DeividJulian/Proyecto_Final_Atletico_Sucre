@@ -4,10 +4,11 @@ import { FormsModule } from '@angular/forms';
 import { AdminApiService, CrudApi } from '../../../core/api/admin-api.service';
 import { label } from '../../../core/content/labels';
 import { apiErrorMessage } from '../../../core/http/api-error';
-import { EnrollmentStatus, Player } from '../../../core/models/family';
+import { EnrollmentStatus, Player, PlayerDetail } from '../../../core/models/family';
 import { Category } from '../../../core/models/public';
 import { NotificationService } from '../../../core/services/notification.service';
-import { formatCop } from '../../../core/utils/format';
+import { formatCop, formatPhone } from '../../../core/utils/format';
+import { TemporaryPasswordButton } from '../../../shared/whatsapp/temporary-password';
 import { POSITIONS } from '../../profesor/player/coach-player';
 
 interface Draft {
@@ -20,7 +21,7 @@ interface Draft {
 
 @Component({
   selector: 'app-admin-players',
-  imports: [FormsModule],
+  imports: [FormsModule, TemporaryPasswordButton],
   template: `
     <form class="card filters" (ngSubmit)="search()">
       <div class="field">
@@ -97,6 +98,15 @@ interface Draft {
                   </select>
                 </div>
               </div>
+              @if (guardians()[p.id]; as g) {
+                <div class="guardian">
+                  <p><strong>Acudiente:</strong> {{ g.full_name }} · {{ phone(g.phone) }}</p>
+                  <p class="field-hint">Entra a la plataforma con ese celular. Si olvidó la contraseña, genera una temporal y envíasela por WhatsApp.</p>
+                  @if (g.user_id) {
+                    <app-temporary-password [userId]="g.user_id" [name]="g.full_name" />
+                  }
+                </div>
+              }
               <div class="actions">
                 <button type="button" class="btn btn--primary" (click)="save(p)" [disabled]="busy() === p.id">Guardar</button>
                 <button type="button" class="btn btn--outline" (click)="edit(p, false)">Cancelar</button>
@@ -121,6 +131,8 @@ interface Draft {
     .item__head { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
     .item h3 { font-size: 1.1rem; margin: 0 0 2px; }
     .actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    .guardian { border-top: 1px solid var(--color-gray-200); padding-top: 10px; display: grid; gap: 6px; }
+    .guardian p { margin: 0; }
     .edit { justify-self: start; min-height: 40px; padding: 6px 16px; }
     @media (min-width: 768px) { .filters { grid-template-columns: 2fr 1fr 1fr auto; } }
     @media (min-width: 1100px) { .list { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; } }
@@ -139,6 +151,8 @@ export class AdminPlayers implements OnInit {
   protected readonly categories = signal<Category[]>([]);
   protected readonly busy = signal<number | null>(null);
   protected drafts: Record<number, Draft | undefined> = {};
+  protected readonly guardians = signal<Record<number, PlayerDetail['guardian']>>({});
+  protected readonly phone = formatPhone;
   protected readonly label = label;
   protected readonly cop = formatCop;
   protected readonly positions = POSITIONS;
@@ -171,6 +185,12 @@ export class AdminPlayers implements OnInit {
         : undefined,
     };
     this.players.update((list) => (list ? [...list] : list));
+    if (open && !this.guardians()[player.id]) {
+      this.api.player(player.id).subscribe({
+        next: (detail) => this.guardians.update((map) => ({ ...map, [player.id]: detail.guardian })),
+        error: (err) => this.notify.error(apiErrorMessage(err)),
+      });
+    }
   }
 
   save(player: Player): void {

@@ -16,7 +16,19 @@ export class Hero {
   private readonly store = inject(PublicContentStore);
   protected readonly club = CLUB;
   protected readonly whatsappUrl = computed(() => whatsappLink(this.store.club()?.whatsapp ?? DEFAULT_WHATSAPP));
-  /** Users who prefer less motion get the video paused (they can still press play). */
-  protected readonly autoplay =
-    typeof window === 'undefined' || !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  /**
+   * The video (4.8 MB) only plays by itself on wide screens. On phones it waits for the play button, so parents on
+   * mobile data do not spend it and the page loads faster. Users who prefer less motion or save data never get autoplay.
+   */
+  protected readonly autoplay = shouldAutoplay();
+}
+
+function shouldAutoplay(): boolean {
+  if (typeof window === 'undefined' || !window.matchMedia) return false;
+  const saveData = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData === true;
+  return (
+    !saveData &&
+    window.matchMedia('(min-width: 900px)').matches &&
+    !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  );
 }

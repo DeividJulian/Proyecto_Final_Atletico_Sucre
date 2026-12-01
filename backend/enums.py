@@ -123,5 +123,7 @@ class MediaType(StrEnum):
     VIDEO = "video"
 
 
-class CodePurpose(StrEnum):
-    PASSWORD_RESET = "password_reset"
+class ReminderKind(StrEnum):
+    UPCOMING = "upcoming"            # monthly fee due in the next days
+    OVERDUE = "overdue"              # unpaid months after the due day
+    REJECTED_PAYMENT = "rejected"    # a reported receipt was rejected

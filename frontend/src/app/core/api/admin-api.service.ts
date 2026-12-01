@@ -12,7 +12,11 @@ import {
   PaymentAdmin,
   PaymentAdminInput,
   PlayerAdminUpdate,
+  Reminder,
+  RiskReport,
   Stats,
+  TemporaryPassword,
+  WhatsAppMessage,
 } from '../models/staff';
 
 function params(values: Record<string, string | number | null | undefined>): HttpParams {
@@ -33,6 +37,10 @@ export class AdminApiService {
     return this.http.get<Stats>(`${this.base}/stats`);
   }
 
+  risk(categoryId: number | null = null): Observable<RiskReport> {
+    return this.http.get<RiskReport>(`${this.base}/risk`, { params: params({ category_id: categoryId }) });
+  }
+
   // ---------- enrollments and players
 
   enrollments(status = 'pending'): Observable<Player[]> {
@@ -45,6 +53,11 @@ export class AdminApiService {
 
   reject(playerId: number, reason: string): Observable<Player> {
     return this.http.post<Player>(`${this.base}/enrollments/${playerId}/reject`, { reason });
+  }
+
+  /** Message for the family after approving or rejecting. */
+  enrollmentWhatsApp(playerId: number): Observable<WhatsAppMessage> {
+    return this.http.get<WhatsAppMessage>(`${this.base}/enrollments/${playerId}/whatsapp`);
   }
 
   players(filters: { q?: string; category_id?: number | null; status?: string | null }): Observable<Player[]> {
@@ -85,6 +98,14 @@ export class AdminApiService {
     return this.http.get<Overdue[]>(`${this.base}/payments/overdue`);
   }
 
+  reminders(): Observable<Reminder[]> {
+    return this.http.get<Reminder[]>(`${this.base}/reminders`);
+  }
+
+  markReminderSent(key: string): Observable<void> {
+    return this.http.post<void>(`${this.base}/reminders/sent`, { key });
+  }
+
   exportPayments(): Observable<Blob> {
     return this.http.get(`${this.base}/payments/export.csv`, { responseType: 'blob' });
   }
@@ -95,14 +116,23 @@ export class AdminApiService {
     return this.http.get<CoachProfile[]>(`${this.base}/coaches`);
   }
 
-  saveCoach(id: number | null, data: Omit<CoachProfile, 'id' | 'has_account' | 'email' | 'account_active'>): Observable<CoachProfile> {
+  saveCoach(id: number | null, data: Omit<CoachProfile, 'id' | 'has_account' | 'user_id' | 'phone' | 'account_active'>): Observable<CoachProfile> {
     return id === null
       ? this.http.post<CoachProfile>(`${this.base}/coaches`, data)
       : this.http.put<CoachProfile>(`${this.base}/coaches/${id}`, data);
   }
 
-  createCoachAccount(id: number, email: string, password: string): Observable<CoachProfile> {
-    return this.http.post<CoachProfile>(`${this.base}/coaches/${id}/account`, { email, password });
+  createCoachAccount(id: number, phone: string, password: string): Observable<CoachProfile> {
+    return this.http.post<CoachProfile>(`${this.base}/coaches/${id}/account`, { phone, password });
+  }
+
+  setCoachPhone(id: number, phone: string): Observable<CoachProfile> {
+    return this.http.put<CoachProfile>(`${this.base}/coaches/${id}/account/phone`, { phone });
+  }
+
+  /** New random password for a parent or coach account (must change it on the next login). */
+  temporaryPassword(userId: number): Observable<TemporaryPassword> {
+    return this.http.post<TemporaryPassword>(`${this.base}/users/${userId}/temporary-password`, {});
   }
 
   setCoachActive(id: number, active: boolean): Observable<CoachProfile> {

@@ -71,7 +71,10 @@ class User(Base):
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    email: Mapped[str] = mapped_column(String(255), unique=True, index=True, nullable=False)
+    # Login identity: Colombian mobile (WhatsApp) as +57XXXXXXXXXX. Nullable only for old accounts not migrated yet.
+    phone: Mapped[str | None] = mapped_column(String(16), unique=True, index=True)
+    # Legacy (the club no longer uses email). Kept nullable and hidden so old rows are not lost.
+    email: Mapped[str | None] = mapped_column(String(255), unique=True)
     password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
     role: Mapped[str] = mapped_column(String(20), nullable=False)
     is_admin: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
@@ -90,19 +93,6 @@ class User(Base):
     @property
     def is_coach(self) -> bool:
         return self.role == Role.COACH
-
-
-class OneTimeCode(Base):
-    __tablename__ = "one_time_codes"
-
-    id: Mapped[int] = mapped_column(primary_key=True)
-    user_id: Mapped[int] = mapped_column(ForeignKey(USERS_ID, ondelete=CASCADE), index=True, nullable=False)
-    code_hash: Mapped[str] = mapped_column(String(128), nullable=False)
-    purpose: Mapped[str] = mapped_column(String(30), nullable=False)
-    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
-    attempts: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
-    used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
 
 
 # ---------------------------------------------------------------- families
@@ -424,4 +414,24 @@ class ClubSettings(Base):
     uniform_store: Mapped[str | None] = mapped_column(String(200))
     data_policy_version: Mapped[str] = mapped_column(String(20), default="1.0", nullable=False)
     data_policy_text: Mapped[str] = mapped_column(Text, default=DEFAULT_DATA_POLICY, nullable=False)
+    # WhatsApp message templates (placeholders like {acudiente}, {nino}, {mes}, {valor}; see services/messages.py)
+    template_upcoming: Mapped[str | None] = mapped_column(Text)
+    template_overdue: Mapped[str | None] = mapped_column(Text)
+    template_rejected_payment: Mapped[str | None] = mapped_column(Text)
+    template_enrollment_approved: Mapped[str | None] = mapped_column(Text)
+    template_enrollment_rejected: Mapped[str | None] = mapped_column(Text)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False)
+
+
+class ReminderLog(Base):
+    """A WhatsApp reminder the admin opened and marked as sent (so it is not repeated the same day)."""
+    __tablename__ = "reminder_logs"
+    __table_args__ = (UniqueConstraint("reminder_key", "sent_on", name="uq_reminder_key_day"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    # kind:player:period, e.g. "overdue:12:2026-11" or "rejected:12:payment-40"
+    reminder_key: Mapped[str] = mapped_column(String(80), index=True, nullable=False)
+    player_id: Mapped[int] = mapped_column(ForeignKey(PLAYERS_ID, ondelete=CASCADE), index=True, nullable=False)
+    sent_on: Mapped[date] = mapped_column(Date, nullable=False)
+    sent_by_id: Mapped[int | None] = mapped_column(ForeignKey(USERS_ID, ondelete=SET_NULL))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)

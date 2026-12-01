@@ -21,28 +21,15 @@ services:
         generateValue: true
       - key: TOKEN_HORAS
         value: "8"
-      # The 2 administrators, comma separated, and their initial password (required, min. 10 characters)
-      - key: ADMIN_EMAILS
+      # The 2 administrators: their WhatsApp numbers, comma separated (e.g. 3218543957,3001234567), and their
+      # initial password (required, min. 10 characters)
+      - key: ADMIN_PHONES
         sync: false
       - key: ADMIN_PASSWORD_INICIAL
         sync: false
-      # Password-recovery codes
-      - key: CODIGO_MINUTOS
-        value: "15"
-      - key: CODIGO_INTENTOS
-        value: "5"
       # Vercel domain, the only production origin allowed by CORS
       - key: FRONTEND_ORIGIN
         sync: false
-      # Emails go out through Brevo's HTTP API (the free plan blocks SMTP ports)
-      - key: EMAIL_BACKEND
-        value: brevo
-      - key: BREVO_API_KEY
-        sync: false
-      - key: EMAIL_FROM
-        sync: false
-      - key: EMAIL_FROM_NAME
-        value: Club Atlético Sucre
       # Player photos and payment receipts
       - key: STORAGE_BACKEND
         value: supabase

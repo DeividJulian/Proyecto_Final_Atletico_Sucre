@@ -10,11 +10,20 @@ from sqlalchemy import inspect, text
 from sqlalchemy.engine import Engine
 
 from database import Base
+from phones import try_normalize
 
 logger = logging.getLogger("atletico.migrations")
 
-# (table, column, SQL type and default). Defaults keep the old rows valid. Empty for now (first version).
-NEW_COLUMNS: list[tuple[str, str, str]] = []
+# (table, column, SQL type and default). Defaults keep the old rows valid.
+NEW_COLUMNS: list[tuple[str, str, str]] = [
+    # Login by WhatsApp number instead of email
+    ("users", "phone", "VARCHAR(16)"),
+    ("club_settings", "template_upcoming", "TEXT"),
+    ("club_settings", "template_overdue", "TEXT"),
+    ("club_settings", "template_rejected_payment", "TEXT"),
+    ("club_settings", "template_enrollment_approved", "TEXT"),
+    ("club_settings", "template_enrollment_rejected", "TEXT"),
+]
 
 
 def apply_migrations(engine: Engine) -> None:
@@ -30,8 +39,43 @@ def apply_migrations(engine: Engine) -> None:
             conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {column} {definition}"))
         logger.info("Added column %s.%s", table, column)
 
+    if "users" in tables:
+        migrate_login_to_phone(engine)
     if engine.dialect.name == "postgresql":
         enable_row_level_security(engine)
+
+
+def migrate_login_to_phone(engine: Engine) -> None:
+    """Email → phone without losing data: email becomes optional, parents get their guardian's phone as login.
+
+    Admins get their phone from ADMIN_PHONES (services/admins.py). Coaches without phone keep their account but can
+    not log in until an admin writes their phone in "Profesores".
+    """
+    with engine.begin() as conn:
+        if engine.dialect.name == "postgresql":
+            conn.execute(text("ALTER TABLE users ALTER COLUMN email DROP NOT NULL"))
+            conn.execute(text("CREATE UNIQUE INDEX IF NOT EXISTS ix_users_phone ON users (phone)"))
+            conn.execute(text("DROP TABLE IF EXISTS one_time_codes"))
+        else:
+            email = next(c for c in inspect(conn).get_columns("users") if c["name"] == "email")
+            if not email["nullable"]:
+                raise RuntimeError(
+                    "La base SQLite local es de antes del login por celular. Bórrala y vuelve a crearla (CMD): "
+                    "del atletico_sucre.db  y luego  python seed.py"
+                )
+
+        taken = {row[0] for row in conn.execute(text("SELECT phone FROM users WHERE phone IS NOT NULL"))}
+        pending = conn.execute(text(
+            "SELECT u.id, g.phone FROM users u JOIN guardians g ON g.user_id = u.id WHERE u.phone IS NULL"
+        )).all()
+        for user_id, guardian_phone in pending:
+            phone = try_normalize(guardian_phone)
+            if phone is None or phone in taken:
+                logger.warning("User %s: no se pudo asignar el celular del acudiente (inválido o repetido)", user_id)
+                continue
+            conn.execute(text("UPDATE users SET phone = :phone WHERE id = :id"), {"phone": phone, "id": user_id})
+            taken.add(phone)
+            logger.info("User %s now logs in with the guardian's phone", user_id)
 
 
 def enable_row_level_security(engine: Engine) -> None:

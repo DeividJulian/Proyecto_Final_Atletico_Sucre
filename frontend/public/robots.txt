@@ -1,0 +1,8 @@
+User-agent: *
+Allow: /
+Disallow: /padre
+Disallow: /profesor
+Disallow: /admin
+Disallow: /cambiar-clave
+
+Sitemap: https://proyecto-final-atletico-sucre.vercel.app/sitemap.xml

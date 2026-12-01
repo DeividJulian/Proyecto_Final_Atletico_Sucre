@@ -10,6 +10,7 @@ import { Category } from '../../core/models/public';
 import { NotificationService } from '../../core/services/notification.service';
 import { ConfirmService } from '../confirm/confirm.service';
 import { FieldError } from '../forms/field-error';
+import { shareLink } from '../whatsapp/whatsapp';
 
 /** Notices for categories (coach) or for the whole club (admin only). Shared by both panels. */
 @Component({
@@ -29,6 +30,14 @@ export class AnnouncementsManager implements OnInit {
   protected readonly editingId = signal<number | null | undefined>(undefined);
   protected readonly saving = signal(false);
   protected readonly isAdmin = computed(() => this.auth.role() === 'admin');
+
+  /** Message ready to paste in the category's WhatsApp group (WhatsApp asks which chat or group). */
+  share(item: Announcement): string {
+    const who = item.category_name ?? 'Todo el club';
+    const day = item.expires_at ? new Date(`${item.expires_at.slice(0, 10)}T12:00:00`) : null;
+    const until = day ? `\n(Vigente hasta el ${day.toLocaleDateString('es-CO', { day: 'numeric', month: 'long' })})` : '';
+    return shareLink(`📣 *${item.title}*\n${who} · Club Atlético Sucre\n\n${item.body}${until}`);
+  }
 
   protected readonly form = new FormGroup({
     category_id: new FormControl<number | null>(null),

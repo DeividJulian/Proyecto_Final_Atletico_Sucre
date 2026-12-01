@@ -6,7 +6,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.orm import selectinload
 
 from enums import PaymentStatus
-from models import Announcement, Attendance, Payment, PerformanceNote, Player
+from models import Announcement, Attendance, Payment, PerformanceNote, Player, ReminderLog
 from repositories.base import SqlAlchemyRepository
 
 
@@ -117,3 +117,13 @@ class AnnouncementRepository(SqlAlchemyRepository[Announcement]):
             or_(Announcement.author_id == author_id, Announcement.category_id.in_(list(category_ids) or [-1]))
         )
         return self.session.scalars(statement.order_by(Announcement.created_at.desc())).all()
+
+
+class ReminderLogRepository(SqlAlchemyRepository[ReminderLog]):
+    model = ReminderLog
+
+    def keys_sent_on(self, day: date) -> set[str]:
+        return set(self.session.scalars(select(ReminderLog.reminder_key).where(ReminderLog.sent_on == day)))
+
+    def get_for_day(self, key: str, day: date) -> ReminderLog | None:
+        return self.session.scalar(select(ReminderLog).where(ReminderLog.reminder_key == key, ReminderLog.sent_on == day))

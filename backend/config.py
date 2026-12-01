@@ -6,6 +6,8 @@ from urllib.parse import urlsplit
 
 from dotenv import load_dotenv
 
+from phones import try_normalize
+
 load_dotenv()
 
 logger = logging.getLogger("atletico.config")
@@ -39,9 +41,25 @@ if not SECRET_KEY:
     logger.warning("SECRET_KEY no está configurada: se deriva de DATABASE_URL (configúrala en producción)")
 TOKEN_HOURS = float(os.getenv("TOKEN_HORAS", "8"))
 
-# The 2 administrators: coaches with is_admin = true, created on startup. Emails only live in the environment.
+# The 2 administrators: coaches with is_admin = true, created on startup. Their phones only live in the environment.
 MAX_ADMINS = 2
-ADMIN_EMAILS = _csv(os.getenv("ADMIN_EMAILS"))[:MAX_ADMINS]
+
+
+def _phones(value: str | None) -> list[str]:
+    phones = []
+    for item in _csv(value):
+        phone = try_normalize(item)
+        if phone is None:
+            logger.error("ADMIN_PHONES: '%s' no es un celular colombiano válido; se ignora", item)
+        elif phone not in phones:
+            phones.append(phone)
+    return phones
+
+
+ADMIN_PHONES = _phones(os.getenv("ADMIN_PHONES"))[:MAX_ADMINS]
+# Only for the migration from email to phone: ADMIN_EMAILS[i] (an old admin account) receives ADMIN_PHONES[i]
+# and keeps its password. Can be deleted from Render once the admins log in with their phone.
+LEGACY_ADMIN_EMAILS = _csv(os.getenv("ADMIN_EMAILS"))[:MAX_ADMINS]
 # Initial password of the admin accounts. Required in production. In development, if empty, SEED_PASSWORD is used.
 ADMIN_INITIAL_PASSWORD = os.getenv("ADMIN_PASSWORD_INICIAL", "")
 # Password of the test accounts created by seed.py (coach and parents). Only used in development.
@@ -66,10 +84,10 @@ def check_production_settings() -> None:
     if IS_DEVELOPMENT:
         return
     problems = []
-    if ADMIN_EMAILS and not ADMIN_INITIAL_PASSWORD:
+    if ADMIN_PHONES and not ADMIN_INITIAL_PASSWORD:
         problems.append(
             "ADMIN_PASSWORD_INICIAL está vacía. En producción es obligatoria para crear las cuentas de "
-            "ADMIN_EMAILS (no se usa SEED_PASSWORD). Configúrala en Render → Environment."
+            "ADMIN_PHONES (no se usa SEED_PASSWORD). Configúrala en Render → Environment."
         )
     elif ADMIN_INITIAL_PASSWORD and len(ADMIN_INITIAL_PASSWORD) < 10:
         problems.append("ADMIN_PASSWORD_INICIAL debe tener al menos 10 caracteres en producción.")
@@ -79,16 +97,6 @@ def check_production_settings() -> None:
 # CORS: only the Vercel domain and the local Angular dev server
 LOCAL_ORIGIN = "http://localhost:4200"
 FRONTEND_ORIGINS = sorted({LOCAL_ORIGIN, *[o.rstrip("/") for o in _csv(os.getenv("FRONTEND_ORIGIN"))]})
-
-# One-time codes (password recovery)
-CODE_MINUTES = int(os.getenv("CODIGO_MINUTOS", "15"))
-CODE_ATTEMPTS = int(os.getenv("CODIGO_INTENTOS", "5"))
-
-# Email delivery: consola | memoria | brevo
-EMAIL_BACKEND = os.getenv("EMAIL_BACKEND", "consola").strip().lower()
-BREVO_API_KEY = os.getenv("BREVO_API_KEY", "")
-EMAIL_FROM = os.getenv("EMAIL_FROM", "no-reply@atleticosucre.local")
-EMAIL_FROM_NAME = os.getenv("EMAIL_FROM_NAME", "Club Atlético Sucre")
 
 # File storage: local | supabase
 STORAGE_BACKEND = os.getenv("STORAGE_BACKEND", "local").strip().lower()

@@ -37,7 +37,8 @@ async def read_image(upload: UploadFile) -> tuple[bytes, str]:
     data = await upload.read(max_bytes + 1)
     if len(data) > max_bytes:
         raise BadRequest(f"La imagen pesa más de {config.MAX_UPLOAD_MB:g} MB.")
-    if not data or not data.startswith(_SIGNATURES[content_type]):
+    is_webp = content_type != "image/webp" or data[8:12] == b"WEBP"
+    if not data or not data.startswith(_SIGNATURES[content_type]) or not is_webp:
         raise BadRequest("El archivo no es una imagen válida.")
     return data, content_type
 

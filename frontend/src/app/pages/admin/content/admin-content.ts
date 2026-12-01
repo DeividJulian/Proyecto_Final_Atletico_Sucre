@@ -22,9 +22,9 @@ const datePipe = new DatePipe('es-CO');
   selector: 'app-admin-content',
   imports: [CrudPage],
   template: `
-    <div class="chips" role="tablist" aria-label="Contenido">
-      <button type="button" class="chip" role="tab" [attr.aria-pressed]="tab() === 'noticias'" (click)="tab.set('noticias')">Noticias</button>
-      <button type="button" class="chip" role="tab" [attr.aria-pressed]="tab() === 'galeria'" (click)="tab.set('galeria')">Galería</button>
+    <div class="chips" role="group" aria-label="Contenido">
+      <button type="button" class="chip" [attr.aria-pressed]="tab() === 'noticias'" (click)="tab.set('noticias')">Noticias</button>
+      <button type="button" class="chip" [attr.aria-pressed]="tab() === 'galeria'" (click)="tab.set('galeria')">Galería</button>
     </div>
     @if (tab() === 'noticias') {
       <app-crud-page [config]="newsConfig" />

@@ -66,6 +66,26 @@
       </div>
     </div>
 
+    <h3>Mensajes de WhatsApp</h3>
+    <p class="field-hint">
+      Se usan en Recordatorios y al avisar una inscripción. Las palabras entre llaves se reemplazan por los datos de cada
+      familia; {{ '{' }}pago{{ '}' }} explica cómo pagar (Nequi si está configurado, o efectivo). Si dejas un mensaje vacío, se usa el texto por defecto.
+    </p>
+    <div class="form-grid">
+      @for (t of templates; track t.name) {
+        <div class="field field--wide">
+          <label [for]="'t-' + t.name">{{ t.label }}</label>
+          <textarea [id]="'t-' + t.name" rows="3" [formControlName]="t.name" [placeholder]="defaults()?.[t.name] ?? ''"></textarea>
+          <p class="field-hint">
+            Datos disponibles: {{ t.hint }}.
+            @if (!form.controls[t.name].value && defaults()) {
+              <button type="button" class="link-btn" (click)="useDefault(t.name)">Editar a partir del texto por defecto</button>
+            }
+          </p>
+        </div>
+      }
+    </div>
+
     <div class="form-actions">
       <button type="submit" class="btn btn--primary" [disabled]="saving()">{{ saving() ? 'Guardando…' : 'Guardar ajustes' }}</button>
     </div>

@@ -1,21 +1,17 @@
-"""Sign-up (parents only), login and password management."""
+"""Sign-up (parents only), login by phone (WhatsApp) and password change.
+
+There is no password recovery by email: the parent writes to the club by WhatsApp and an admin generates a
+temporary password (POST /admin/users/{id}/temporary-password).
+"""
 from fastapi import APIRouter, Depends, Request, status
 
 from dependencies import get_auth_service
 from models import User
-from schemas import (
-    ChangePasswordIn,
-    ForgotPasswordIn,
-    LoginIn,
-    MessageOut,
-    RegisterIn,
-    RegisterOut,
-    ResetPasswordIn,
-    TokenOut,
-    UserOut,
-)
+from schemas import ChangePasswordIn, LoginIn, MessageOut, RegisterIn, RegisterOut, TokenOut, UserOut
 from security import create_token, get_current_user
-from services.auth import GENERIC_RESET_ANSWER, AuthService
+from services.auth import AuthService
+from services.errors import DomainError
+from services.rate_limit import LOGIN_BY_IP, LOGIN_BY_PHONE, REGISTER_BY_IP, client_ip, limiter
 from services.presenters import guardian_out, player_out, user_out
 
 router = APIRouter(prefix="/auth", tags=["autenticación"])
@@ -32,9 +28,10 @@ router = APIRouter(prefix="/auth", tags=["autenticación"])
     ),
 )
 def register(data: RegisterIn, request: Request, service: AuthService = Depends(get_auth_service)):
-    user, guardian, players = service.register_parent(
-        data, ip_address=request.client.host if request.client else None, user_agent=request.headers.get("user-agent")
-    )
+    ip = client_ip(request)
+    limiter.check("Se hicieron demasiados registros desde esta conexión.", (REGISTER_BY_IP, ip))
+    user, guardian, players = service.register_parent(data, ip_address=ip, user_agent=request.headers.get("user-agent"))
+    limiter.hit(REGISTER_BY_IP, ip)
     return RegisterOut(
         access_token=create_token(user),
         user=user_out(user),
@@ -43,9 +40,26 @@ def register(data: RegisterIn, request: Request, service: AuthService = Depends(
     )
 
 
-@router.post("/login", response_model=TokenOut, summary="Iniciar sesión (cualquier rol)")
-def login(data: LoginIn, service: AuthService = Depends(get_auth_service)):
-    user = service.login(data.email, data.password)
+@router.post(
+    "/login",
+    response_model=TokenOut,
+    summary="Iniciar sesión (cualquier rol)",
+    description=(
+        "Ingreso con el celular (WhatsApp) y la contraseña. Tras 5 intentos fallidos con el mismo celular "
+        "(o 20 desde la misma IP) en 15 minutos responde 429."
+    ),
+    responses={429: {"description": "Demasiados intentos fallidos; esperar los minutos indicados"}},
+)
+def login(data: LoginIn, request: Request, service: AuthService = Depends(get_auth_service)):
+    phone, ip = data.phone, client_ip(request)
+    limiter.check("Demasiados intentos fallidos de inicio de sesión.", (LOGIN_BY_PHONE, phone), (LOGIN_BY_IP, ip))
+    try:
+        user = service.login(phone, data.password)
+    except DomainError:
+        limiter.hit(LOGIN_BY_PHONE, phone)
+        limiter.hit(LOGIN_BY_IP, ip)
+        raise
+    limiter.reset(LOGIN_BY_PHONE, phone)
     return TokenOut(access_token=create_token(user), user=user_out(user))
 
 
@@ -60,15 +74,3 @@ def change_password(
 ):
     service.change_password(user, data)
     return MessageOut(detail="Contraseña actualizada.")
-
-
-@router.post("/password/forgot", response_model=MessageOut, summary="Pedir un código para restablecer la contraseña")
-def forgot_password(data: ForgotPasswordIn, service: AuthService = Depends(get_auth_service)):
-    service.request_password_reset(data.email)
-    return MessageOut(detail=GENERIC_RESET_ANSWER)
-
-
-@router.post("/password/reset", response_model=MessageOut, summary="Restablecer la contraseña con el código")
-def reset_password(data: ResetPasswordIn, service: AuthService = Depends(get_auth_service)):
-    service.reset_password(data.email, data.code, data.new_password)
-    return MessageOut(detail="Contraseña restablecida. Ya puedes iniciar sesión.")

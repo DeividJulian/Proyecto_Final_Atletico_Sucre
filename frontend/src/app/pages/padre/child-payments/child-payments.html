@@ -26,12 +26,33 @@
     </article>
   </section>
 
+  <section class="card proof" aria-labelledby="proof-title">
+    <h3 id="proof-title">¿Ya pagaste? Envía el comprobante por WhatsApp</h3>
+    <p class="field-hint">Se abre el chat del club con el mensaje escrito. Adjunta la foto del comprobante y pulsa Enviar.</p>
+    <div class="proof__row">
+      @if (proofOptions().length > 1) {
+        <div class="field">
+          <label for="proof-what">¿Qué pagaste?</label>
+          <select id="proof-what" [value]="proof()?.key" (change)="proofKey.set($any($event.target).value)">
+            @for (o of proofOptions(); track o.key) {
+              <option [value]="o.key">{{ o.label }} – {{ cop(o.amount) }}</option>
+            }
+          </select>
+        </div>
+      } @else if (proof(); as p) {
+        <p class="proof__what"><strong>{{ p.label }}</strong> – {{ cop(p.amount) }}</p>
+      }
+      <a class="btn btn--whatsapp" [href]="proofUrl()" target="_blank" rel="noopener noreferrer">Enviar comprobante por WhatsApp</a>
+    </div>
+  </section>
+
   <div class="actions">
+    <span class="actions__label">O súbelo aquí:</span>
     @if (!a.enrollment_paid) {
-      <button type="button" class="btn btn--gold" (click)="openForm('enrollment')">Reportar pago de inscripción</button>
+      <button type="button" class="btn btn--outline" (click)="openForm('enrollment')">Subir comprobante de inscripción</button>
     }
     @if (approved()) {
-      <button type="button" class="btn btn--primary" (click)="openForm('monthly')">Reportar pago de mensualidad</button>
+      <button type="button" class="btn btn--outline" (click)="openForm('monthly')">Subir comprobante de mensualidad</button>
     }
   </div>
 

@@ -73,7 +73,6 @@ export function errorText(errors: ValidationErrors | null | undefined): string |
   if (!errors) return null;
   if (errors['required']) return 'Este campo es obligatorio.';
   if (errors['requiredTrue']) return 'Debes aceptar para continuar.';
-  if (errors['email']) return 'Escribe un correo válido.';
   if (errors['minlength']) return `Debe tener al menos ${errors['minlength'].requiredLength} caracteres.`;
   if (errors['maxlength']) return `Debe tener máximo ${errors['maxlength'].requiredLength} caracteres.`;
   if (errors['min']) return `El valor mínimo es ${errors['min'].min}.`;

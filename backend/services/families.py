@@ -8,7 +8,15 @@ from sqlalchemy.orm import Session
 from enums import EnrollmentStatus
 from models import Guardian, Player, User
 from policies import AccessPolicy
-from repositories import AnnouncementRepository, AttendanceRepository, CategoryRepository, NoteRepository, PlayerRepository
+from phones import normalize_phone
+from repositories import (
+    AnnouncementRepository,
+    AttendanceRepository,
+    CategoryRepository,
+    NoteRepository,
+    PlayerRepository,
+    UserRepository,
+)
 from schemas import GuardianUpdate, PlayerIn, PlayerUpdate
 from services.auth import PlayerFactory
 from services.category_strategy import CategoryStrategy
@@ -36,7 +44,15 @@ class FamilyService:
 
     def update_guardian(self, user: User, data: GuardianUpdate) -> Guardian:
         guardian = self.policy.guardian_of(user)
-        for field, value in data.model_dump(exclude_unset=True).items():
+        changes = data.model_dump(exclude_unset=True)
+        if changes.get("phone"):
+            # The guardian's WhatsApp is also the login of the account
+            phone = normalize_phone(changes["phone"])
+            other = UserRepository(self.session).get_by_phone(phone)
+            if other is not None and other.id != user.id:
+                raise Conflict("Ya existe otra cuenta con ese celular.")
+            user.phone = phone
+        for field, value in changes.items():
             if value is None and field not in {"alt_phone", "neighborhood"}:
                 continue
             setattr(guardian, field, value)

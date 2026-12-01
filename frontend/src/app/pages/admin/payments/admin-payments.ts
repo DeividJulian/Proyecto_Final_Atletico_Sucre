@@ -47,6 +47,7 @@ export class AdminPayments implements OnInit {
     period_year: new FormControl(new Date().getFullYear(), { nonNullable: true }),
     period_month: new FormControl(new Date().getMonth() + 1, { nonNullable: true }),
     amount: new FormControl<number | null>(null, [Validators.required, Validators.min(1)]),
+    method: new FormControl<'cash' | 'nequi'>('nequi', { nonNullable: true }),
     paid_on: new FormControl(new Date().toISOString().slice(0, 10), { nonNullable: true, validators: [Validators.required] }),
     reference_number: new FormControl('', { nonNullable: true }),
     notes: new FormControl('', { nonNullable: true }),
@@ -153,7 +154,7 @@ export class AdminPayments implements OnInit {
         period_year: v.concept === 'monthly' ? v.period_year : null,
         period_month: v.concept === 'monthly' ? v.period_month : null,
         amount: Number(v.amount),
-        method: 'cash',
+        method: v.method,
         paid_on: v.paid_on,
         reference_number: v.reference_number.trim() || null,
         notes: v.notes.trim() || null,
@@ -161,8 +162,8 @@ export class AdminPayments implements OnInit {
       .subscribe({
         next: (payment) => {
           this.saving.set(false);
-          this.notify.success(`Pago en efectivo de ${payment.player_name} registrado y verificado.`);
-          this.cashForm.reset({ concept: 'monthly', period_year: new Date().getFullYear(), period_month: new Date().getMonth() + 1, paid_on: this.today, player_id: null, amount: null, reference_number: '', notes: '' });
+          this.notify.success(`Pago de ${payment.player_name} registrado y verificado.`);
+          this.cashForm.reset({ method: 'nequi', concept: 'monthly', period_year: new Date().getFullYear(), period_month: new Date().getMonth() + 1, paid_on: this.today, player_id: null, amount: null, reference_number: '', notes: '' });
         },
         error: (err) => {
           this.saving.set(false);

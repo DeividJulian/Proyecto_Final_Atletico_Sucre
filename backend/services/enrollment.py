@@ -1,25 +1,21 @@
 """Admin approves or rejects new enrollments; also edits players by hand."""
-import logging
 from datetime import datetime, timezone
 
 from sqlalchemy.orm import Session
 
 from enums import EnrollmentStatus
 from models import Player, User
-from repositories import CategoryRepository, PlayerRepository
-from schemas import ApproveIn, PlayerAdminUpdate, RejectIn
+from repositories import CategoryRepository, PlayerRepository, SettingsRepository
+from schemas import ApproveIn, PlayerAdminUpdate, RejectIn, WhatsAppMessageOut
 from services.errors import BadRequest, Conflict, NotFound
-from services.mailer import Email, Mailer
-
-logger = logging.getLogger("atletico.enrollment")
-
+from services.messages import money, render, template_for, whatsapp_link
 
 class EnrollmentService:
-    def __init__(self, session: Session, mailer: Mailer):
+    def __init__(self, session: Session):
         self.session = session
         self.players = PlayerRepository(session)
         self.categories = CategoryRepository(session)
-        self.mailer = mailer
+        self.settings = SettingsRepository(session)
 
     def _player(self, player_id: int) -> Player:
         player = self.players.get(player_id)
@@ -51,12 +47,6 @@ class EnrollmentService:
         player.approved_by_id = admin.id
         player.approved_at = datetime.now(timezone.utc)
         self.session.commit()
-        self._notify(
-            player,
-            "Inscripción aprobada — Club Atlético Sucre",
-            f"¡Bienvenido a la familia Atlético Sucre!\n\nLa inscripción de {player.full_name} fue aprobada "
-            f"en la categoría {player.category.name}. Ingresa a la plataforma para ver su horario y sede.",
-        )
         return player
 
     def reject(self, player_id: int, data: RejectIn) -> Player:
@@ -66,12 +56,6 @@ class EnrollmentService:
         player.enrollment_status = EnrollmentStatus.REJECTED
         player.rejection_reason = data.reason
         self.session.commit()
-        self._notify(
-            player,
-            "Inscripción no aprobada — Club Atlético Sucre",
-            f"La inscripción de {player.full_name} no fue aprobada: {data.reason}\n\n"
-            "Escríbenos por WhatsApp si tienes preguntas.",
-        )
         return player
 
     def update(self, player_id: int, data: PlayerAdminUpdate) -> Player:
@@ -88,9 +72,22 @@ class EnrollmentService:
         self.session.commit()
         return player
 
-    def _notify(self, player: Player, subject: str, text: str) -> None:
-        # The decision is already saved; a failing email must not undo it
-        try:
-            self.mailer.send(Email(to=player.guardian.user.email, subject=subject, text=text))
-        except Exception as error:  # noqa: BLE001
-            logger.warning("Could not email %s: %s", player.guardian.user.email, error)
+    def whatsapp_notice(self, player_id: int) -> WhatsAppMessageOut:
+        """Message for the guardian after approving or rejecting (the admin sends it from WhatsApp)."""
+        player = self._player(player_id)
+        if player.enrollment_status == EnrollmentStatus.APPROVED:
+            name = "template_enrollment_approved"
+        elif player.enrollment_status == EnrollmentStatus.REJECTED:
+            name = "template_enrollment_rejected"
+        else:
+            raise Conflict("La inscripción todavía no está aprobada ni rechazada.")
+        text = render(
+            template_for(self.settings.get_or_create(), name),
+            acudiente=player.guardian.first_names,
+            nino=player.first_names,
+            nino_completo=player.full_name,
+            categoria=player.category.name if player.category else "por asignar",
+            valor=money(player.monthly_fee),
+            motivo=player.rejection_reason or "",
+        )
+        return WhatsAppMessageOut(text=text, whatsapp_url=whatsapp_link(player.guardian.phone, text))

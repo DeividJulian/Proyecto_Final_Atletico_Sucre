@@ -14,6 +14,13 @@ import { FieldError } from '../../../shared/forms/field-error';
 
 const MAX_RECEIPT_MB = 5;
 
+/** Something the family can pay and send the receipt for by WhatsApp. */
+interface ProofOption {
+  key: string;
+  label: string;
+  amount: number;
+}
+
 @Component({
   selector: 'app-child-payments',
   imports: [ReactiveFormsModule, DatePipe, FieldError],
@@ -45,6 +52,38 @@ export class ChildPayments implements OnInit {
   protected readonly whatsappUrl = computed(() =>
     whatsappLink(this.store.club()?.whatsapp ?? DEFAULT_WHATSAPP, `Hola, quiero los datos de pago para ${this.player().full_name}.`),
   );
+
+  /** Main way to send a receipt: the club's chat with "Comprobante de … – mes – $valor"; the parent attaches the photo. */
+  protected readonly proofOptions = computed<ProofOption[]>(() => {
+    const account = this.account();
+    if (!account) return [];
+    const options: ProofOption[] = [];
+    if (!account.enrollment_paid) {
+      options.push({ key: 'enrollment', label: 'Inscripción', amount: this.store.club()?.enrollment_fee ?? 0 });
+    }
+    for (const m of account.months) {
+      if (m.status === 'overdue' || m.status === 'due') {
+        options.push({ key: `${m.year}-${m.month}`, label: `${m.month_name} ${m.year}`, amount: this.player().monthly_fee });
+      }
+    }
+    if (!options.length && this.approved()) {
+      const now = new Date();
+      options.push({ key: 'current', label: `${MONTHS[now.getMonth()]} ${now.getFullYear()}`, amount: this.player().monthly_fee });
+    }
+    return options;
+  });
+  protected readonly proofKey = signal<string | null>(null);
+  protected readonly proof = computed(() => {
+    const options = this.proofOptions();
+    return options.find((o) => o.key === this.proofKey()) ?? options[0] ?? null;
+  });
+  protected readonly proofUrl = computed(() => {
+    const proof = this.proof();
+    const text = proof
+      ? `Comprobante de ${this.player().full_name} – ${proof.label} – ${formatCop(proof.amount)}`
+      : `Comprobante de ${this.player().full_name}`;
+    return whatsappLink(this.store.club()?.whatsapp ?? DEFAULT_WHATSAPP, text);
+  });
 
   protected readonly form = new FormGroup({
     concept: new FormControl<'enrollment' | 'monthly'>('monthly', { nonNullable: true, validators: [Validators.required] }),

@@ -49,6 +49,8 @@
           <time>{{ item.created_at | date: 'longDate' }}{{ item.expires_at ? ' · hasta ' + (item.expires_at | date: 'mediumDate') : '' }}</time>
           <p>{{ item.body }}</p>
           <div class="actions">
+            <a class="btn btn--whatsapp" [href]="share(item)" target="_blank" rel="noopener noreferrer"
+               [attr.aria-label]="'Compartir por WhatsApp: ' + item.title">Compartir por WhatsApp</a>
             <button type="button" class="btn btn--outline" (click)="open(item)">Editar</button>
             <button type="button" class="btn btn--outline danger" (click)="remove(item)">Eliminar</button>
           </div>

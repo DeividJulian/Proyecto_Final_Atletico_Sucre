@@ -59,8 +59,11 @@
             <p class="field-hint">{{ coach.role_title }} · {{ coach.is_public ? 'Visible en el sitio' : 'No visible en el sitio' }}</p>
             @if (coach.has_account) {
               <span class="pill" [class]="'pill ' + (coach.account_active ? 'pill--approved' : 'pill--inactive')">
-                {{ coach.account_active ? 'Cuenta' : 'Cuenta desactivada' }}: {{ coach.email }}
+                {{ coach.account_active ? 'Cuenta' : 'Cuenta desactivada' }}: {{ coach.phone ? phone(coach.phone) : 'sin celular' }}
               </span>
+              @if (!coach.phone) {
+                <p class="field-error">Esta cuenta es de antes del ingreso por celular: escribe su celular para que pueda entrar.</p>
+              }
             } @else {
               <span class="pill pill--upcoming">Sin cuenta</span>
             }
@@ -71,9 +74,9 @@
           <form class="account" [formGroup]="accountForm" (ngSubmit)="createAccount(coach)" novalidate>
             <div class="form-grid">
               <div class="field">
-                <label [for]="'a-email-' + coach.id">Correo *</label>
-                <input [id]="'a-email-' + coach.id" type="email" formControlName="email" />
-                <app-field-error [control]="accountForm.controls.email" />
+                <label [for]="'a-phone-' + coach.id">Celular (WhatsApp) *</label>
+                <input [id]="'a-phone-' + coach.id" type="tel" inputmode="tel" formControlName="phone" placeholder="321 854 3957" />
+                <app-field-error [control]="accountForm.controls.phone" />
               </div>
               <div class="field">
                 <label [for]="'a-pass-' + coach.id">Contraseña inicial *</label>
@@ -81,10 +84,24 @@
                 <app-field-error [control]="accountForm.controls.password" />
               </div>
             </div>
-            <p class="field-hint">Se crea con rol de profesor (nunca administrador). Deberá cambiar la contraseña al ingresar.</p>
+            <p class="field-hint">Entrará con este celular. Se crea con rol de profesor (nunca administrador) y deberá cambiar la contraseña al ingresar.</p>
             <div class="actions">
               <button type="submit" class="btn btn--primary" [disabled]="saving()">Crear cuenta</button>
               <button type="button" class="btn btn--outline" (click)="accountFor.set(null)">Cancelar</button>
+            </div>
+          </form>
+        }
+
+        @if (phoneFor() === coach.id) {
+          <form class="account" [formGroup]="phoneForm" (ngSubmit)="savePhone(coach)" novalidate>
+            <div class="field">
+              <label [for]="'p-phone-' + coach.id">Celular para ingresar *</label>
+              <input [id]="'p-phone-' + coach.id" type="tel" inputmode="tel" formControlName="phone" placeholder="321 854 3957" />
+              <app-field-error [control]="phoneForm.controls.phone" />
+            </div>
+            <div class="actions">
+              <button type="submit" class="btn btn--primary" [disabled]="saving()">Guardar celular</button>
+              <button type="button" class="btn btn--outline" (click)="phoneFor.set(null)">Cancelar</button>
             </div>
           </form>
         }
@@ -95,6 +112,12 @@
             <button type="button" class="btn btn--outline" (click)="openAccount(coach)">Crear cuenta</button>
           }
           @if (coach.has_account && coach.role_title !== 'Administrador') {
+            @if (phoneFor() !== coach.id) {
+              <button type="button" class="btn btn--outline" (click)="openPhone(coach)">{{ coach.phone ? 'Cambiar celular' : 'Escribir celular' }}</button>
+            }
+            @if (coach.account_active && coach.phone && coach.user_id) {
+              <app-temporary-password [userId]="coach.user_id" [name]="coach.full_name" />
+            }
             @if (coach.account_active) {
               <button type="button" class="btn btn--outline danger" (click)="toggleActive(coach, false)">Desactivar cuenta</button>
             } @else {

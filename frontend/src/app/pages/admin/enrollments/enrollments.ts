@@ -10,8 +10,17 @@ import { Category } from '../../../core/models/public';
 import { NotificationService } from '../../../core/services/notification.service';
 import { formatPhone } from '../../../core/utils/format';
 import { ConfirmService } from '../../../shared/confirm/confirm.service';
+import { openWhatsApp } from '../../../shared/whatsapp/whatsapp';
 
 type Filter = 'pending' | 'approved' | 'rejected' | 'inactive';
+
+/** A decision taken in this visit whose WhatsApp message is ready to send. */
+interface Notice {
+  playerId: number;
+  name: string;
+  approved: boolean;
+  url: string;
+}
 
 /** Pending enrollments: see the family data, adjust category/fee and approve, or reject with a reason. */
 @Component({
@@ -32,6 +41,7 @@ export class AdminEnrollments implements OnInit {
   protected readonly details = signal<Record<number, PlayerDetail>>({});
   protected readonly expanded = signal<number | null>(null);
   protected readonly busy = signal<number | null>(null);
+  protected readonly notices = signal<Notice[]>([]);
   /** Category and fee chosen on screen before approving, per player. */
   protected readonly choice: Record<number, { category_id: number | null; monthly_fee: number }> = {};
 
@@ -89,7 +99,8 @@ export class AdminEnrollments implements OnInit {
     this.api.approve(player.id, { category_id: choice.category_id, monthly_fee: Number(choice.monthly_fee) }).subscribe({
       next: () => {
         this.busy.set(null);
-        this.notify.success(`Inscripción de ${player.first_names} aprobada. Se avisó a la familia por correo.`);
+        this.notify.success(`Inscripción de ${player.first_names} aprobada. Avisa a la familia por WhatsApp.`);
+        this.prepareNotice(player, true);
         this.load();
       },
       error: (err) => {
@@ -99,10 +110,31 @@ export class AdminEnrollments implements OnInit {
     });
   }
 
+  /** After approving or rejecting: the message with the family's number, ready to open in WhatsApp. */
+  private prepareNotice(player: Player, approved: boolean): void {
+    this.api.enrollmentWhatsApp(player.id).subscribe({
+      next: ({ whatsapp_url }) =>
+        this.notices.update((list) => [
+          { playerId: player.id, name: player.full_name, approved, url: whatsapp_url },
+          ...list.filter((n) => n.playerId !== player.id),
+        ]),
+      error: (err) => this.notify.error(apiErrorMessage(err)),
+    });
+  }
+
+  dismiss(playerId: number): void {
+    this.notices.update((list) => list.filter((n) => n.playerId !== playerId));
+  }
+
+  /** Approved or rejected before: build the message now and open WhatsApp. */
+  notifyFamily(player: Player): void {
+    openWhatsApp(this.api.enrollmentWhatsApp(player.id), (err) => this.notify.error(apiErrorMessage(err)));
+  }
+
   async reject(player: Player): Promise<void> {
     const reason = await this.confirm.ask({
       title: 'Rechazar inscripción',
-      message: `La familia de ${player.full_name} verá el motivo en su panel y lo recibirá por correo.`,
+      message: `La familia de ${player.full_name} verá el motivo en su panel. Después podrás avisarle por WhatsApp.`,
       confirmText: 'Rechazar',
       danger: true,
       askReason: { label: 'Motivo', minLength: 5 },
@@ -113,6 +145,7 @@ export class AdminEnrollments implements OnInit {
       next: () => {
         this.busy.set(null);
         this.notify.success('Inscripción rechazada.');
+        this.prepareNotice(player, false);
         this.load();
       },
       error: (err) => {

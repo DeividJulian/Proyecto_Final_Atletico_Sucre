@@ -3,12 +3,12 @@
     python seed.py
 
 Idempotent: it can be run many times; what already exists is left as it is (the admin edits it from the panel).
-- The 2 admins come from ADMIN_EMAILS (created on startup), never from this file.
+- The 2 admins come from ADMIN_PHONES (created on startup), never from this file.
 - The test accounts (coach and two parents) are only created with ENVIRONMENT=development and SEED_PASSWORD
   set in .env. In production (Render) the seed only loads the club data.
 """
 import logging
-from datetime import date, datetime, time, timezone
+from datetime import date, datetime, time, timedelta, timezone
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -17,20 +17,20 @@ import config
 from database import SessionLocal
 from enums import CategoryGender, PaymentConcept, PaymentMethod, PaymentStatus, Role, TrainingShift
 from main import init_database
-from models import Category, Coach, GalleryItem, Payment, TrainingSession, User, Venue
+from models import Attendance, Category, Coach, GalleryItem, Payment, Player, TrainingSession, User, Venue
 from repositories import SettingsRepository, UserRepository
 from schemas import ApproveIn, RegisterIn
 from security import hash_password
 from services.auth import AuthService
 from services.category_strategy import get_category_strategy
 from services.enrollment import EnrollmentService
-from services.mailer import MemoryMailer
 
 logger = logging.getLogger("atletico.seed")
 
-COACH_TEST_EMAIL = "profesor@atleticosucre.test"
-PARENT_TEST_EMAIL = "padre@atleticosucre.test"
-PARENT2_TEST_EMAIL = "padre2@atleticosucre.test"
+# Test accounts log in with these example numbers (not real lines); parents use their guardian phone.
+COACH_TEST_PHONE = "+573000000010"
+PARENT_TEST_PHONE = "+573000000001"
+PARENT2_TEST_PHONE = "+573000000002"
 
 VENUES = [
     {"name": "Cancha Grupo Cabal", "description": "Sede principal. Disponible en todos los horarios.",
@@ -216,9 +216,9 @@ def _example_player(first, last, doc, birth, sex, school_shift):
     }
 
 
-def _register(session: Session, email: str, guardian: dict, players: list[dict]) -> list:
-    service = AuthService(session, get_category_strategy(), MemoryMailer())
-    data = RegisterIn(email=email, password=config.SEED_PASSWORD, guardian=guardian, players=players,
+def _register(session: Session, guardian: dict, players: list[dict]) -> list:
+    service = AuthService(session, get_category_strategy())
+    data = RegisterIn(password=config.SEED_PASSWORD, guardian=guardian, players=players,
                       accept_data_policy=True, accept_image_use=False)
     _user, _guardian, created = service.register_parent(data, ip_address="seed", user_agent="seed.py")
     return created
@@ -236,8 +236,8 @@ def seed_test_accounts(session: Session) -> bool:
     admin = users.admins()[0] if users.admins() else None
 
     # Coach with an account, in charge of two categories
-    if users.get_by_email(COACH_TEST_EMAIL) is None:
-        user = users.add(User(email=COACH_TEST_EMAIL, password_hash=hash_password(config.SEED_PASSWORD), role=Role.COACH))
+    if users.get_by_phone(COACH_TEST_PHONE) is None:
+        user = users.add(User(phone=COACH_TEST_PHONE, password_hash=hash_password(config.SEED_PASSWORD), role=Role.COACH))
         coach = Coach(user_id=user.id, full_name="Profesor De Prueba", role_title="Entrenador", is_public=False, display_order=99)
         session.add(coach)
         session.flush()
@@ -246,32 +246,74 @@ def seed_test_accounts(session: Session) -> bool:
         session.commit()
 
     # Parent 1: two children, one approved (with enrollment paid) and one pending
-    if users.get_by_email(PARENT_TEST_EMAIL) is None:
+    if users.get_by_phone(PARENT_TEST_PHONE) is None:
         players = _register(
-            session, PARENT_TEST_EMAIL,
+            session,
             {"first_names": "Andrea", "last_names": "Padre De Prueba", "document_type": "CC", "document_number": "90000001",
              "phone": "3000000001", "address": "Dirección de ejemplo", "city": "Ipiales", "relationship_to_player": "mother"},
             [_example_player("Mateo", "Prueba Uno", "1000000001", date(2015, 3, 14), "M", "morning"),
              _example_player("Sofía", "Prueba Uno", "1000000002", date(2017, 8, 2), "F", "afternoon")],
         )
         if admin is not None:
-            EnrollmentService(session, MemoryMailer()).approve(admin, players[0].id, ApproveIn())
+            EnrollmentService(session).approve(admin, players[0].id, ApproveIn())
             session.add(Payment(player_id=players[0].id, concept=PaymentConcept.ENROLLMENT, amount=20000,
                                 method=PaymentMethod.CASH, paid_on=date.today(), status=PaymentStatus.VERIFIED,
                                 registered_by_id=admin.id, verified_by_id=admin.id, verified_at=datetime.now(timezone.utc)))
             session.commit()
 
     # Parent 2: one child (to check that families can not see each other's data)
-    if users.get_by_email(PARENT2_TEST_EMAIL) is None:
+    if users.get_by_phone(PARENT2_TEST_PHONE) is None:
         players = _register(
-            session, PARENT2_TEST_EMAIL,
+            session,
             {"first_names": "Carlos", "last_names": "Padre Dos", "document_type": "CC", "document_number": "90000002",
              "phone": "3000000002", "address": "Dirección de ejemplo 2", "city": "Ipiales", "relationship_to_player": "father"},
             [_example_player("Samuel", "Prueba Dos", "1000000003", date(2014, 6, 20), "M", "afternoon")],
         )
         if admin is not None:
-            EnrollmentService(session, MemoryMailer()).approve(admin, players[0].id, ApproveIn())
+            EnrollmentService(session).approve(admin, players[0].id, ApproveIn())
     return True
+
+
+# Attendance pattern of the last 8 weeks for the demo of the risk panel (development only):
+# 1 = attended, 0 = absent. Mateo attends almost always; Samuel stopped coming in the last weeks.
+DEMO_PATTERNS = {
+    "1000000001": [1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+    "1000000003": [1, 1, 0, 1, 1, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0],
+}
+
+
+def seed_demo_history(session: Session) -> None:
+    """Attendance, an older approval and a rejected receipt for the test players (risk panel and Recordatorios)."""
+    if not config.IS_DEVELOPMENT or session.scalar(select(Attendance).limit(1)) is not None:
+        return
+    admin = UserRepository(session).admins()
+    recorder = admin[0].id if admin else None
+    today = date.today()
+    for document, pattern in DEMO_PATTERNS.items():
+        player = session.scalar(select(Player).where(Player.document_number == document))
+        if player is None or player.category is None:
+            continue
+        sessions = [s for s in player.category.sessions if s.shift in ("all", "morning" if player.school_shift == "afternoon" else "afternoon")]
+        dates = []
+        day = today - timedelta(days=1)
+        while len(dates) < len(pattern) and day > today - timedelta(days=90):
+            for training in sessions:
+                if day.isoweekday() == training.weekday:
+                    dates.append((day, training))
+            day -= timedelta(days=1)
+        # pattern[0] is the oldest record
+        for (session_day, training), attended in zip(reversed(dates[: len(pattern)]), pattern):
+            session.add(Attendance(player_id=player.id, training_session_id=training.id, session_date=session_day,
+                                   status="present" if attended else "absent", recorded_by_id=recorder))
+        if document == "1000000003":
+            # Approved about two months ago (so Recordatorios shows overdue months) with a rejected receipt
+            player.approved_at = datetime.now(timezone.utc) - timedelta(days=70)
+            session.add(Payment(player_id=player.id, concept=PaymentConcept.ENROLLMENT, amount=20000,
+                                method=PaymentMethod.NEQUI, paid_on=today - timedelta(days=20),
+                                status=PaymentStatus.REJECTED, rejection_reason="El comprobante no corresponde",
+                                registered_by_id=recorder, verified_by_id=recorder,
+                                verified_at=datetime.now(timezone.utc) - timedelta(days=15)))
+    session.commit()
 
 
 def run() -> None:
@@ -279,6 +321,7 @@ def run() -> None:
     with SessionLocal() as session:
         seed_club(session)
         seed_test_accounts(session)
+        seed_demo_history(session)
     logger.info("Seed listo")
 
 

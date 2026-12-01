@@ -81,3 +81,11 @@
     align-items: start;
   }
 }
+/* Long emails must wrap inside the card on 360 px screens */
+.item__head > div {
+  min-width: 0;
+}
+.item__head .pill {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
