@@ -30,3 +30,10 @@ tmp/
 # ---------- AI Studio reference (only the source is kept) ----------
 referencia-ai-studio/**/node_modules/
 referencia-ai-studio/**/dist/
+
+# Firma del APK: nunca en el repo (vive en %USERPROFILE%tletico-firma)
+*.jks
+*.keystore
+*.b64
+credenciales*.txt
+key.properties
