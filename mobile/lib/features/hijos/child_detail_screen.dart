@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/labels.dart';
+import '../../core/media.dart';
 import '../../data/models/player.dart';
+import '../../data/repositories/family_repository.dart';
 import '../../ui/components.dart';
 import '../../ui/responsive.dart';
 import '../../ui/tokens.dart';
@@ -91,16 +93,55 @@ class ProfileTab extends StatelessWidget {
   }
 }
 
-class _Header extends StatelessWidget {
+class _Header extends ConsumerStatefulWidget {
   const _Header({required this.player});
 
   final Player player;
 
   @override
+  ConsumerState<_Header> createState() => _HeaderState();
+}
+
+class _HeaderState extends ConsumerState<_Header> {
+  bool _uploading = false;
+
+  /// Photo from the camera or the gallery (reduced in the phone), then refresh the child everywhere.
+  Future<void> _changePhoto() async {
+    final path = await ref.read(mediaPickerProvider).pick(context);
+    if (path == null || !mounted) return;
+    setState(() => _uploading = true);
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await ref.read(familyRepositoryProvider).uploadPhoto(widget.player.id, path);
+      ref.invalidate(childPhotoProvider(widget.player.id));
+      ref.invalidate(childDetailProvider(widget.player.id));
+      ref.invalidate(childrenProvider);
+      messenger.showSnackBar(const SnackBar(content: Text('Foto actualizada.')));
+    } catch (error) {
+      messenger.showSnackBar(SnackBar(content: Text(error.toString())));
+    } finally {
+      if (mounted) setState(() => _uploading = false);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final player = widget.player;
     final text = Theme.of(context).textTheme;
     final small = WindowSize.of(context) == WindowSize.small;
-    final avatar = PlayerAvatar(player: player, size: small ? AppSizes.avatar : AppSizes.avatarLarge);
+    final avatar = Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        PlayerAvatar(player: player, size: small ? AppSizes.avatar : AppSizes.avatarLarge),
+        TextButton.icon(
+          onPressed: _uploading ? null : _changePhoto,
+          icon: _uploading
+              ? const SizedBox.square(dimension: AppSizes.spinner, child: CircularProgressIndicator(strokeWidth: 2))
+              : const Icon(Icons.photo_camera_outlined, size: AppSizes.spinner),
+          label: Text(player.hasPhoto ? 'Cambiar foto' : 'Subir foto'),
+        ),
+      ],
+    );
     final info = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [

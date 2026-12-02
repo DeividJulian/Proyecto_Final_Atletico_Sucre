@@ -47,6 +47,12 @@ class ChildrenScreen extends ConsumerWidget {
                   ? const EmptyState(message: 'Todavía no tienes hijos inscritos.', icon: Icons.family_restroom_outlined)
                   : ResponsiveGrid(children: [for (final player in list) ChildCard(player: player)]),
             ),
+            const SizedBox(height: AppSpace.lg),
+            SecondaryButton(
+              label: 'Inscribir otro hijo',
+              icon: Icons.person_add_alt,
+              onPressed: () => context.push('/hijos/nuevo'),
+            ),
           ],
         ),
       ),

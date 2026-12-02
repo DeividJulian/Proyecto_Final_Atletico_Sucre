@@ -188,6 +188,9 @@ class ClubInfo {
     required this.nequiNumber,
     required this.nequiHolder,
     required this.paymentContactMessage,
+    this.monthlyFee = 0,
+    this.dataPolicyVersion = '',
+    this.dataPolicyText = '',
   });
 
   /// "57XXXXXXXXXX"
@@ -197,6 +200,11 @@ class ClubInfo {
   final String? nequiNumber;
   final String? nequiHolder;
   final String? paymentContactMessage;
+  final int monthlyFee;
+
+  /// Ley 1581: the text the family accepts when signing up, and its version.
+  final String dataPolicyVersion;
+  final String dataPolicyText;
 
   factory ClubInfo.fromJson(Map<String, dynamic> json) => ClubInfo(
         whatsapp: json['whatsapp'] as String,
@@ -205,5 +213,8 @@ class ClubInfo {
         nequiNumber: json['nequi_number'] as String?,
         nequiHolder: json['nequi_holder'] as String?,
         paymentContactMessage: json['payment_contact_message'] as String?,
+        monthlyFee: json['monthly_fee'] as int? ?? 0,
+        dataPolicyVersion: json['data_policy_version'] as String? ?? '',
+        dataPolicyText: json['data_policy_text'] as String? ?? '',
       );
 }

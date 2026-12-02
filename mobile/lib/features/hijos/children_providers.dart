@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/server_status.dart';
 import '../../data/models/player.dart';
+import '../../data/models/registration.dart';
 import '../../data/models/tracking.dart';
 import '../../data/repositories/family_repository.dart';
 
@@ -52,4 +53,10 @@ final clubProvider = FutureProvider<ClubInfo?>((ref) async {
   } catch (_) {
     return null;
   }
+});
+
+/// The guardian's own data ("Mis datos").
+final guardianProvider = FutureProvider.autoDispose<GuardianData>((ref) async {
+  await ref.read(serverStatusProvider.notifier).ensureAwake();
+  return ref.read(familyRepositoryProvider).guardian();
 });

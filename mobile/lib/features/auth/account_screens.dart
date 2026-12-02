@@ -311,35 +311,6 @@ class _RecoverPasswordScreenState extends ConsumerState<RecoverPasswordScreen> {
   }
 }
 
-/// Sign-up of a new family (part 2 of the redesign moves the 4-step form into the app).
-class RegisterScreen extends StatelessWidget {
-  const RegisterScreen({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    return FormPage(
-      title: 'Inscribe a tu hijo',
-      children: [
-        Text('Inscripción en la página del club', style: text.headlineSmall),
-        _smallGap,
-        const Text(
-          'La inscripción se hace en la página web del club (4 pasos: tus datos, los de tus hijos y las '
-          'autorizaciones). Cuando termines, vuelve aquí y entra con tu celular y la contraseña que creaste.',
-        ),
-        _gap,
-        PrimaryButton(
-          label: 'Abrir el formulario de inscripción',
-          icon: Icons.open_in_browser,
-          onPressed: () => Links.open(Links.web('/registro')),
-        ),
-        _gap,
-        Text('Te avisaremos por WhatsApp cuando la inscripción sea aprobada.', style: text.bodySmall),
-      ],
-    );
-  }
-}
-
 /// Shown after logging in with a temporary password (must_change_password): a new password is required.
 class ChangePasswordScreen extends ConsumerStatefulWidget {
   const ChangePasswordScreen({super.key});

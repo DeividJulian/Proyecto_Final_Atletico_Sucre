@@ -7,6 +7,7 @@ import 'dart:io';
 
 import 'package:atletico_sucre/app.dart';
 import 'package:atletico_sucre/core/router.dart';
+import 'package:atletico_sucre/features/registro/register_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -99,6 +100,28 @@ void main() {
       then: (tester) async => DefaultTabController.of(tester.element(find.byType(TabBarView))).animateTo(2),
     ),
     'avisos': (location: '/avisos', signedIn: true, then: null),
+    'registro_acudiente': (location: '/registro', signedIn: false, then: null),
+    'registro_hijos': (
+      location: '/registro',
+      signedIn: false,
+      then: (tester) async {
+        final state = tester.state<RegisterScreenState>(find.byType(RegisterScreen));
+        state.children.first
+          ..firstNames = 'Mateo Alejandro'
+          ..birthDate = DateTime(2015, 5, 10)
+          ..sex = 'M';
+        state.showStep(1);
+        await tester.pump(const Duration(milliseconds: 400)); // jersey list (debounced)
+      },
+    ),
+    'registro_autorizaciones': (
+      location: '/registro',
+      signedIn: false,
+      then: (tester) async => tester.state<RegisterScreenState>(find.byType(RegisterScreen)).showStep(2),
+    ),
+    'inscribir_hijo': (location: '/hijos/nuevo', signedIn: true, then: null),
+    'mi_cuenta': (location: '/cuenta', signedIn: true, then: null),
+    'mis_datos': (location: '/cuenta/datos', signedIn: true, then: null),
   };
 
   for (final entry in screens.entries) {

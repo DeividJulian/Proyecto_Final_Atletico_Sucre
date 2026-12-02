@@ -6,7 +6,9 @@ import 'package:atletico_sucre/core/token_storage.dart';
 import 'package:atletico_sucre/data/models/player.dart';
 import 'package:atletico_sucre/data/models/session_user.dart';
 import 'package:atletico_sucre/data/models/tracking.dart';
+import 'package:atletico_sucre/data/models/registration.dart';
 import 'package:atletico_sucre/data/repositories/auth_repository.dart';
+import 'package:atletico_sucre/data/repositories/public_repository.dart';
 import 'package:atletico_sucre/features/auth/auth_controller.dart';
 import 'package:atletico_sucre/features/hijos/children_providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -90,6 +92,28 @@ const club = ClubInfo(
   nequiHolder: 'Club Atlético Sucre', paymentContactMessage: null,
 );
 
+/// Free jersey numbers without network (a few numbers taken in the category).
+class FakePublicRepository extends PublicRepository {
+  FakePublicRepository() : super(ApiClient(MemoryTokenStorage(), baseUrl: 'https://api.test'));
+
+  @override
+  Future<ClubInfo> club() async => club_;
+
+  @override
+  Future<JerseyNumbers> jerseyNumbers({required DateTime birthDate, required String sex}) async => JerseyNumbers(
+        categoryId: 4,
+        categoryName: 'Categoría 2014-2015',
+        available: [for (var n = 1; n <= 100; n++) if (![7, 10, 11].contains(n)) n],
+      );
+}
+
+const club_ = club;
+
+final guardian = GuardianData(
+  firstNames: 'María Fernanda', lastNames: 'Rosero Benavides', documentNumber: '1085111222', phone: '3000000001',
+  address: 'Calle 15 # 7-30', neighborhood: 'Centro', relationship: 'mother',
+);
+
 class FakeAuthController extends AuthController {
   FakeAuthController(this.user);
 
@@ -120,4 +144,6 @@ List<Override> overrides({SessionUser? user = parentUser}) => [
       notesProvider.overrideWith((ref, id) async => <CoachNote>[]),
       announcementsProvider.overrideWith((ref) async => announcements),
       clubProvider.overrideWith((ref) async => club),
+      guardianProvider.overrideWith((ref) async => guardian),
+      publicRepositoryProvider.overrideWithValue(FakePublicRepository()),
     ];

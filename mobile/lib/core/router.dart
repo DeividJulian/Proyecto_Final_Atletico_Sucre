@@ -6,8 +6,10 @@ import '../features/auth/account_screens.dart';
 import '../features/auth/auth_controller.dart';
 import '../features/auth/login_screen.dart';
 import '../features/avisos/announcements_screen.dart';
+import '../features/cuenta/account_screens.dart';
 import '../features/hijos/child_detail_screen.dart';
 import '../features/hijos/children_screen.dart';
+import '../features/registro/register_screen.dart';
 import '../ui/app_shell.dart';
 import '../ui/components.dart';
 import '../ui/theme.dart';
@@ -48,6 +50,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           destinations: const [
             ShellDestination(label: 'Mis hijos', icon: Icons.family_restroom_outlined, selectedIcon: Icons.family_restroom),
             ShellDestination(label: 'Avisos', icon: Icons.campaign_outlined, selectedIcon: Icons.campaign),
+            ShellDestination(label: 'Mi cuenta', icon: Icons.person_outline, selectedIcon: Icons.person),
           ],
         ),
         branches: [
@@ -56,6 +59,8 @@ final routerProvider = Provider<GoRouter>((ref) {
               path: '/hijos',
               builder: (_, __) => const ChildrenScreen(),
               routes: [
+                // Before ':id', so "nuevo" is not read as a child id
+                GoRoute(path: 'nuevo', builder: (_, __) => const AddChildScreen()),
                 GoRoute(
                   path: ':id',
                   builder: (_, state) => ChildDetailScreen(playerId: int.parse(state.pathParameters['id']!)),
@@ -65,6 +70,13 @@ final routerProvider = Provider<GoRouter>((ref) {
           ]),
           StatefulShellBranch(routes: [
             GoRoute(path: '/avisos', builder: (_, __) => const AnnouncementsScreen()),
+          ]),
+          StatefulShellBranch(routes: [
+            GoRoute(
+              path: '/cuenta',
+              builder: (_, __) => const AccountScreen(),
+              routes: [GoRoute(path: 'datos', builder: (_, __) => const MyDataScreen())],
+            ),
           ]),
         ],
       ),

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/config.dart';
 import '../../core/labels.dart';
 import '../../core/links.dart';
+import 'report_payment_sheet.dart';
 import '../../data/models/player.dart';
 import '../../data/models/tracking.dart';
 import '../../ui/components.dart';
@@ -233,6 +234,12 @@ class _PaymentsTabState extends ConsumerState<PaymentsTab> {
                 Text('${selected.label} – ${Formats.cop(selected.amount)}', style: text.titleSmall),
               const SizedBox(height: AppSpace.md),
               WhatsAppButton(label: 'Enviar comprobante por WhatsApp', onPressed: () => _sendProof(selected, club)),
+              const SizedBox(height: AppSpace.sm),
+              SecondaryButton(
+                label: 'O súbelo aquí con una foto',
+                icon: Icons.upload_file_outlined,
+                onPressed: () => showReportPaymentSheet(context, player, account, club),
+              ),
             ],
           ),
         );
