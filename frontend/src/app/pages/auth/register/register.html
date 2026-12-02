@@ -60,7 +60,13 @@
                 <button type="button" class="child__remove" (click)="removePlayer(i)">Quitar</button>
               }
             </legend>
-            <app-player-fields [form]="form" [prefix]="'p' + i" />
+            <app-player-fields
+              [form]="form"
+              [prefix]="'p' + i"
+              [reserved]="reservedFor(form)"
+              [refresh]="jerseyRefresh()"
+              (categoryChange)="setJerseyCategory(form, $event)"
+            />
           </fieldset>
         }
         @if (players.length < maxPlayers) {
@@ -118,6 +124,7 @@
                 <div><dt>Nombre</dt><dd>{{ form.value.first_names }} {{ form.value.last_names }}</dd></div>
                 <div><dt>Nacimiento</dt><dd>{{ form.value.birth_date }}</dd></div>
                 <div><dt>Categoría estimada</dt><dd>{{ category(i) }}</dd></div>
+                <div><dt>Número de camiseta</dt><dd>{{ form.value.jersey_number }}</dd></div>
                 <div><dt>Colegio</dt><dd>{{ form.value.school_name }} ({{ label('schoolShift', form.value.school_shift) }})</dd></div>
               </dl>
             </section>

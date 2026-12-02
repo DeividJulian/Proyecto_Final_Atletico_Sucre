@@ -50,7 +50,7 @@ export class CoachPlayer implements OnInit {
   });
 
   protected readonly sports = new FormGroup({
-    jersey_number: new FormControl<number | null>(null, [Validators.min(1), Validators.max(99)]),
+    jersey_number: new FormControl<number | null>(null, [Validators.min(1), Validators.max(100)]),
     position: new FormControl<string | null>(null),
   });
 

@@ -1,5 +1,7 @@
 """Public endpoints (no session): the information the website and the app show to everybody."""
-from fastapi import APIRouter, Depends
+from datetime import date
+
+from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy.orm import Session
 
 from database import get_db
@@ -14,6 +16,7 @@ from repositories import (
     VenueRepository,
 )
 from schemas import (
+    JerseyNumbersOut,
     AppReleaseOut,
     CategoryOut,
     CoachOut,
@@ -24,7 +27,10 @@ from schemas import (
     VenueOut,
 )
 from services.content import SettingsService, coach_out
-from services.errors import NotFound
+from services.category_strategy import get_category_strategy
+from services.errors import BadRequest, NotFound
+from services.jerseys import JerseyService
+from services.rate_limit import JERSEYS_BY_IP, client_ip, limiter
 from services.presenters import schedule_item
 
 router = APIRouter(tags=["público"])
@@ -82,3 +88,38 @@ def gallery(db: Session = Depends(get_db)):
 )
 def app_release(db: Session = Depends(get_db)):
     return AppReleaseRepository(db).current()
+
+
+@router.get(
+    "/public/jersey-numbers",
+    response_model=JerseyNumbersOut,
+    summary="Números de camiseta disponibles (1 a 100) en una categoría",
+    description=(
+        "Por categoría (category_id) o por la categoría que tendría un deportista según fecha de nacimiento y sexo "
+        "(birth_date + sex), igual que al inscribir. Los números de deportistas pendientes o aprobados no aparecen. "
+        "Máximo 120 consultas cada 15 minutos por IP."
+    ),
+    responses={429: {"description": "Demasiadas consultas"}},
+)
+def jersey_numbers(
+    request: Request,
+    db: Session = Depends(get_db),
+    category_id: int | None = None,
+    birth_date: date | None = None,
+    sex: str | None = Query(default=None, pattern="^[MF]$"),
+):
+    ip = client_ip(request)
+    limiter.check("Demasiadas consultas de números.", (JERSEYS_BY_IP, ip))
+    limiter.hit(JERSEYS_BY_IP, ip)
+    service = JerseyService(db, get_category_strategy())
+    if category_id is not None:
+        category = CategoryRepository(db).get(category_id)
+        if category is None or not category.is_active:
+            raise NotFound("Esa categoría no existe.")
+    elif birth_date is not None and sex is not None:
+        category = service.estimate_category(birth_date, sex)
+        if category is None:
+            return JerseyNumbersOut(category_id=None, category_name=None, available=[])
+    else:
+        raise BadRequest("Indica la categoría, o la fecha de nacimiento y el sexo del deportista.")
+    return JerseyNumbersOut(category_id=category.id, category_name=category.name, available=service.available(category.id))

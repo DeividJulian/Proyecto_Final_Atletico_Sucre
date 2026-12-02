@@ -21,6 +21,7 @@ from schemas import GuardianUpdate, PlayerIn, PlayerUpdate
 from services.auth import PlayerFactory
 from services.category_strategy import CategoryStrategy
 from services.errors import BadRequest, Conflict, NotFound
+from services.jerseys import JerseyService, commit_or_conflict
 from services.storage import FileStorage, new_key, read_image
 
 
@@ -72,7 +73,7 @@ class FamilyService:
         siblings = len(self.players.list_by_guardian(guardian.id))
         player = self.player_factory.build(data, guardian, siblings_before=siblings)
         self.session.add(player)
-        self.session.commit()
+        commit_or_conflict(self.session)
         return player
 
     def update_player(self, user: User, player_id: int, data: PlayerUpdate) -> Player:
@@ -80,6 +81,8 @@ class FamilyService:
         if player.enrollment_status == EnrollmentStatus.INACTIVE:
             raise Conflict("Este deportista está inactivo; comunícate con el club para reactivarlo.")
         changes = {k: v for k, v in data.model_dump(exclude_unset=True).items() if v is not None or k in {"allergies", "medical_notes", "blood_type"}}
+        if "jersey_number" in changes and player.enrollment_status != EnrollmentStatus.PENDING:
+            raise BadRequest("El número de camiseta solo se cambia aquí mientras la inscripción está pendiente; pídeselo al profesor.")
         for field, value in changes.items():
             setattr(player, field, value)
         # A new birth date or sex may change the category, but only while the enrollment is pending
@@ -88,7 +91,8 @@ class FamilyService:
             if category is None:
                 raise BadRequest(f"No hay una categoría para deportistas nacidos en {player.birth_date.year}.")
             player.category = category
-        self.session.commit()
+        JerseyService(self.session).check_player(player)
+        commit_or_conflict(self.session)
         return player
 
     # ---------- photo

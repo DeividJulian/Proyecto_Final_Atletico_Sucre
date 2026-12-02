@@ -1,4 +1,6 @@
 import { Component, ElementRef, OnInit, inject, signal, viewChild } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { startWith } from 'rxjs';
 import { FormArray, FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 
@@ -10,7 +12,7 @@ import { NotificationService } from '../../../core/services/notification.service
 import { PublicContentStore } from '../../../core/state/public-content.store';
 import { estimateCategory } from '../../../core/utils/category';
 import { formatCop } from '../../../core/utils/format';
-import { guardianForm, guardianPayload, playerForm, playerPayload, PlayerForm } from '../../../shared/forms/family-forms';
+import { guardianForm, guardianPayload, isJerseyConflict, playerForm, playerPayload, PlayerForm } from '../../../shared/forms/family-forms';
 import { FieldError } from '../../../shared/forms/field-error';
 import { GuardianFields } from '../../../shared/forms/guardian-fields';
 import { PlayerFields } from '../../../shared/forms/player-fields';
@@ -51,6 +53,11 @@ export class Register implements OnInit {
   );
   protected readonly guardian = guardianForm();
   protected readonly players = new FormArray<PlayerForm>([playerForm()]);
+  /** Category of each child's jersey list, and a counter that reloads the lists after a 409. */
+  private readonly jerseyCategory = signal(new Map<PlayerForm, number | null>());
+  protected readonly jerseyRefresh = signal(0);
+  private readonly playersValue = toSignal(this.players.valueChanges.pipe(startWith(null)));
+
   protected readonly consents = new FormGroup({
     data: new FormControl(false, { nonNullable: true, validators: [Validators.requiredTrue] }),
     image: new FormControl(false, { nonNullable: true }),
@@ -72,6 +79,21 @@ export class Register implements OnInit {
         emergency_contact_phone: previous.emergency_contact_phone,
       }),
     );
+  }
+
+  setJerseyCategory(form: PlayerForm, categoryId: number | null): void {
+    this.jerseyCategory.update((map) => new Map(map).set(form, categoryId));
+  }
+
+  /** Numbers already picked by the other children of this form that land in the same category. */
+  reservedFor(form: PlayerForm): number[] {
+    this.playersValue(); // re-evaluate when any child's number changes
+    const categories = this.jerseyCategory();
+    const mine = categories.get(form);
+    if (mine === undefined || mine === null) return [];
+    return this.players.controls
+      .filter((other) => other !== form && categories.get(other) === mine && other.controls.jersey_number.value !== null)
+      .map((other) => Number(other.controls.jersey_number.value));
   }
 
   removePlayer(index: number): void {
@@ -138,6 +160,12 @@ export class Register implements OnInit {
         error: (err) => {
           this.loading.set(false);
           this.error.set(apiErrorMessage(err));
+          if (isJerseyConflict(err)) {
+            // Another family took that number a moment ago: reload the lists and go back to choose again
+            this.jerseyRefresh.update((n) => n + 1);
+            this.goTo(1);
+            return;
+          }
           this.top()?.nativeElement.scrollIntoView?.({ behavior: 'smooth' });
         },
       });

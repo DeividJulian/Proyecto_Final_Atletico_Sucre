@@ -36,6 +36,7 @@ CATEGORIES_ID = "categories.id"
 PLAYERS_ID = "players.id"
 SET_NULL = "SET NULL"
 CASCADE = "CASCADE"
+JERSEY_ACTIVE_WHERE = "jersey_number IS NOT NULL AND enrollment_status IN ('pending', 'approved')"
 
 
 def utcnow() -> datetime:
@@ -146,9 +147,18 @@ class Player(TimestampMixin, Base):
     """Deportista (minor). Health fields are only visible to the guardian, the category coach and admins."""
     __tablename__ = "players"
     __table_args__ = (
-        CheckConstraint("jersey_number IS NULL OR (jersey_number BETWEEN 1 AND 99)", name="ck_players_jersey"),
+        CheckConstraint("jersey_number IS NULL OR (jersey_number BETWEEN 1 AND 100)", name="ck_players_jersey"),
         CheckConstraint("monthly_fee >= 0", name="ck_players_fee"),
         Index("ix_players_category_status", "category_id", "enrollment_status"),
+        # A jersey number is unique per category among active players (rejected/inactive ones free it)
+        Index(
+            "uq_players_category_jersey_active",
+            "category_id",
+            "jersey_number",
+            unique=True,
+            postgresql_where=text(JERSEY_ACTIVE_WHERE),
+            sqlite_where=text(JERSEY_ACTIVE_WHERE),
+        ),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -161,7 +171,7 @@ class Player(TimestampMixin, Base):
     sex: Mapped[str] = mapped_column(String(1), nullable=False)
     category_id: Mapped[int | None] = mapped_column(ForeignKey(CATEGORIES_ID, ondelete=SET_NULL))
     photo_key: Mapped[str | None] = mapped_column(String(300))
-    # Sports data: filled in by the coach, not by the parent
+    # Jersey: chosen by the family when enrolling (1-100, free in the category); position: set by the coach
     jersey_number: Mapped[int | None] = mapped_column(SmallInteger)
     position: Mapped[str | None] = mapped_column(String(20))
     # School

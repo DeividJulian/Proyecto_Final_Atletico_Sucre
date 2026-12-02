@@ -81,11 +81,17 @@ def test_parent_owns_photo_upload(client, family_a):
     assert fake.status_code == 400
 
 
-def test_parent_can_not_edit_sports_fields(client, family_a):
+def test_parent_edits_jersey_only_while_pending_and_never_the_position(client, family_a, admin_token):
     token = login(client, "3101000001", PARENT_PASSWORD)
     child = family_a["players"][0]["id"]
-    response = client.put(f"/me/players/{child}", headers=auth(token), json={"jersey_number": 10, "eps": "Sanitas"})
+    response = client.put(f"/me/players/{child}", headers=auth(token),
+                          json={"jersey_number": 10, "position": "forward", "eps": "Sanitas"})
     assert response.status_code == 200
     body = response.json()
-    assert body["jersey_number"] is None  # ignored: only the coach sets it
+    assert body["jersey_number"] == 10  # chosen by the family while the enrollment is pending
+    assert body["position"] is None  # only the coach sets it
     assert body["health"]["eps"] == "Sanitas"
+
+    client.post(f"/admin/enrollments/{child}/approve", headers=auth(admin_token))
+    locked = client.put(f"/me/players/{child}", headers=auth(token), json={"jersey_number": 12})
+    assert locked.status_code == 400 and "profesor" in locked.json()["detail"]

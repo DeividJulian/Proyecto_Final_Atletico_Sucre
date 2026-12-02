@@ -14,6 +14,7 @@ from repositories import (
     TrainingSessionRepository,
 )
 from schemas import AnnouncementIn, AttendanceRowOut, AttendanceSheetIn, AttendanceSheetOut, NoteIn, PlayerSportsUpdate
+from services.jerseys import JerseyService, commit_or_conflict
 from services.errors import BadRequest, Forbidden, NotFound
 from services.presenters import training_shift
 
@@ -45,7 +46,8 @@ class CoachingService:
         player = self.policy.player_for_coach(user, player_id)
         for field, value in data.model_dump(exclude_unset=True).items():
             setattr(player, field, value)
-        self.session.commit()
+        JerseyService(self.session).check_player(player)
+        commit_or_conflict(self.session)
         return player
 
     # ---------- attendance

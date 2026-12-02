@@ -1,7 +1,10 @@
-import { Component, computed, inject, input } from '@angular/core';
+import { Component, computed, effect, inject, input, output, signal } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { ReactiveFormsModule } from '@angular/forms';
-import { startWith, switchMap } from 'rxjs';
+import { catchError, combineLatest, debounceTime, distinctUntilChanged, of, startWith, switchMap, tap } from 'rxjs';
+
+import { PublicApiService } from '../../core/api/public-api.service';
+import { JerseyNumbers } from '../../core/models/public';
 
 import { BLOOD_TYPES, PLAYER_DOCUMENT_TYPES, SCHOOL_SHIFTS, SEXES } from '../../core/content/labels';
 import { PublicContentStore } from '../../core/state/public-content.store';
@@ -59,6 +62,29 @@ import { FieldError } from './field-error';
         <app-field-error [control]="form().controls.sex" />
       </fieldset>
       <div class="field">
+        <label [for]="prefix() + '-jersey'">Número de camiseta *</label>
+        @if (!jerseys() && !loadingJerseys()) {
+          <select [id]="prefix() + '-jersey'" disabled><option>Primero la fecha de nacimiento y el sexo</option></select>
+        } @else {
+          <select [id]="prefix() + '-jersey'" formControlName="jersey_number" [attr.aria-busy]="loadingJerseys()">
+            <option [ngValue]="null" disabled>{{ loadingJerseys() ? 'Buscando números libres…' : 'Elige un número' }}</option>
+            @for (n of options(); track n) {
+              <option [ngValue]="n">{{ n }}</option>
+            }
+          </select>
+        }
+        <app-field-error [control]="form().controls.jersey_number" />
+        @if (jerseys(); as j) {
+          <p class="field-hint">
+            @if (j.category_name) {
+              {{ options().length }} números libres en {{ j.category_name }}.
+            } @else {
+              No hay categoría para esa fecha de nacimiento.
+            }
+          </p>
+        }
+      </div>
+      <div class="field">
         <label [for]="prefix() + '-school'">Colegio *</label>
         <input [id]="prefix() + '-school'" formControlName="school_name" />
         <app-field-error [control]="form().controls.school_name" />
@@ -112,6 +138,16 @@ import { FieldError } from './field-error';
 export class PlayerFields {
   readonly form = input.required<PlayerForm>();
   readonly prefix = input('p0');
+  /** Numbers already chosen by brothers or sisters of this form that land in the same category. */
+  readonly reserved = input<number[]>([]);
+  /** Increase it to reload the free numbers (after a 409: another family took one). */
+  readonly refresh = input(0);
+  /** Category of the free-number list (the parent form uses it to keep siblings from repeating a number). */
+  readonly categoryChange = output<number | null>();
+
+  private readonly api = inject(PublicApiService);
+  protected readonly jerseys = signal<JerseyNumbers | null>(null);
+  protected readonly loadingJerseys = signal(false);
 
   private readonly store = inject(PublicContentStore);
   protected readonly documentTypes = PLAYER_DOCUMENT_TYPES;
@@ -123,6 +159,47 @@ export class PlayerFields {
   private readonly values = toSignal(
     toObservable(this.form).pipe(switchMap((form) => form.valueChanges.pipe(startWith(form.getRawValue())))),
   );
+
+  /** Free numbers minus the ones a sibling of this form already picked in the same category. */
+  protected readonly options = computed(() => {
+    const reserved = new Set(this.reserved());
+    return (this.jerseys()?.available ?? []).filter((n) => !reserved.has(n));
+  });
+
+  constructor() {
+    const birthAndSex = toObservable(computed(() => {
+      const value = this.values();
+      const birth = value?.birth_date ?? '';
+      const sex = value?.sex ?? '';
+      return /^\d{4}-\d{2}-\d{2}$/.test(birth) && (sex === 'M' || sex === 'F') ? `${birth}|${sex}` : '';
+    }));
+    combineLatest([birthAndSex.pipe(distinctUntilChanged()), toObservable(this.refresh)])
+      .pipe(
+        debounceTime(300),
+        tap(([key]) => {
+          this.loadingJerseys.set(!!key);
+          if (!key) this.jerseys.set(null);
+        }),
+        switchMap(([key]) => {
+          if (!key) return of(null);
+          const [birth_date, sex] = key.split('|');
+          return this.api.jerseyNumbers({ birth_date, sex }).pipe(catchError(() => of(null)));
+        }),
+      )
+      .subscribe((answer) => {
+        this.loadingJerseys.set(false);
+        if (answer === null && !this.jerseys()) return;
+        this.jerseys.set(answer);
+        this.categoryChange.emit(answer?.category_id ?? null);
+      });
+
+    // A number that is no longer offered (taken, reserved by a sibling, or another category) is cleared
+    effect(() => {
+      const control = this.form().controls.jersey_number;
+      const current = control.value;
+      if (current !== null && this.jerseys() && !this.options().includes(Number(current))) control.setValue(null);
+    });
+  }
 
   protected readonly category = computed(() => {
     const value = this.values();

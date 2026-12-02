@@ -47,6 +47,8 @@ export interface PlayerInput {
   medical_notes: string | null;
   emergency_contact_name: string;
   emergency_contact_phone: string;
+  /** Chosen when enrolling: 1-100, free in the child's category. */
+  jersey_number: number | null;
 }
 
 export interface CategoryBrief {

@@ -255,6 +255,7 @@ tienen la forma `{"detail": "texto en español"}`.
 | GET | `/public/club` | Tarifas, datos de pago, contacto y política de datos |
 | GET | `/public/venues`, `/public/categories`, `/public/schedule`, `/public/coaches` | Sedes, categorías, horario semanal y cuerpo técnico |
 | GET | `/public/news`, `/public/news/{slug}`, `/public/gallery` | Noticias y galería |
+| GET | `/public/jersey-numbers?birth_date=&sex=` o `?category_id=` | Números de camiseta libres (1 a 100) en la categoría; 120 consultas cada 15 min por IP |
 | GET | `/app-release` | Versión actual del APK (`null` mientras no haya) |
 | GET | `/health` | Estado del servidor |
 | POST | `/auth/register` | Registro del padre con uno o varios hijos (una transacción). Su usuario es el celular del acudiente |
@@ -467,6 +468,52 @@ scripts\despertar.bat
 
 Revisa la API (`/health` y `/public/categories`) y el sitio de Vercel, y muestra OK o ERROR en cada paso. Deja la página
 abierta en el navegador para que Render no se vuelva a dormir.
+
+## Mantener el servicio activo
+
+El plan gratis de Render duerme el servicio tras 15 minutos sin visitas, y la primera visita tarda unos 50 s. Para
+evitarlo, un monitor externo visita `/health` cada 10 minutos.
+
+**Configurar [cron-job.org](https://cron-job.org)** (gratis):
+1. Crea una cuenta y pulsa **Create cronjob**.
+2. URL: `https://proyecto-final-atletico-sucre.onrender.com/health`.
+3. Cada **10 minutos**, método **GET** (también acepta HEAD).
+4. Guarda. En "History" debe verse 200 en cada ejecución.
+
+**Por qué no molesta:**
+- `/health` responde sin consultar la base en cada visita. Solo hace un `SELECT 1` cada 6 horas, que además evita que
+  Supabase pause el proyecto por inactividad.
+- No llena los logs: ni la app ni uvicorn registran cada visita, y la app escribe un resumen por hora
+  ("Health: N visitas en la última hora").
+- No cuenta para el límite de intentos.
+
+**El límite de 750 horas:** el plan gratis de Render da **750 horas de instancia al mes por workspace**, compartidas
+entre todos los servicios gratis de esa cuenta. Un solo servicio despierto todo el mes usa unas 720-744 horas, así que
+cabe. **Si en el mismo workspace hay otro servicio gratis despierto, se agotan antes de fin de mes** y Render suspende
+los servicios gratis hasta el mes siguiente. Además, el plan gratis se reinicia con cada deploy y tiene 512 MB de RAM.
+
+**Alternativa:** el plan **Starter** de Render (unos 7 USD al mes por servicio) no se duerme ni usa esas horas. Con él
+ya no hace falta el monitor.
+
+La web y la app conservan el aviso **"Conectando con el servidor…"** por si el servicio se duerme de todas formas.
+
+## Número de camiseta
+
+- Al inscribir a cada hijo, en la web o la app, el acudiente elige el número **entre los disponibles del 1 al 100**.
+- **Es único por categoría:** la lista se calcula para la categoría que le corresponde por fecha de nacimiento y
+  sexo, y se actualiza si estos cambian.
+- **Libres:** los números de deportistas **pendientes o aprobados** no se ofrecen; al rechazar o desactivar a un
+  deportista, su número queda libre.
+- **Dos reglas lo protegen:**
+  - el servicio lo valida al guardar ([services/jerseys.py](backend/services/jerseys.py));
+  - un **índice único parcial** en la base (`uq_players_category_jersey_active`) detiene a dos familias que elijan el
+    mismo número al mismo tiempo. La segunda recibe 409 "Ese número ya no está disponible, elige otro" y la lista se
+    recarga.
+- **Hermanos en el mismo formulario:** no pueden repetir número si quedan en la misma categoría.
+- **Cambios del club:** el admin y el profesor pueden cambiar el número, con la misma validación. Si el admin pasa a un
+  deportista a una categoría donde su número está ocupado, se le pide elegir otro.
+- **Migración en producción:** cambia el rango a 1–100, deja el número al deportista más antiguo si había repetidos y
+  crea el índice.
 
 ## Modelo de riesgo de deserción (Fase 8)
 

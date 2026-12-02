@@ -18,6 +18,7 @@ from routers import admin, auth, catalog_routers, coach, parent, public, webhook
 from schemas import ErrorOut, HealthOut
 from services.admins import ensure_admins
 from services.errors import DomainError
+from services.jerseys import JERSEY_TAKEN, is_jersey_conflict
 
 logging.basicConfig(
     level=logging.INFO,
@@ -25,6 +26,17 @@ logging.basicConfig(
     datefmt="%Y-%m-%d %H:%M:%S",
 )
 logger = logging.getLogger("atletico.api")
+
+
+class _SkipHealthAccessLog(logging.Filter):
+    """uvicorn's access log: hide the /health visits of the keep-alive monitor."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        args = record.args if isinstance(record.args, tuple) else ()
+        return not any(isinstance(arg, str) and arg.split("?")[0] == "/health" for arg in args)
+
+
+logging.getLogger("uvicorn.access").addFilter(_SkipHealthAccessLog())
 
 
 def init_database() -> None:
@@ -92,8 +104,30 @@ for catalog in catalog_routers:
     app.include_router(catalog, responses=errors(401, 403, 404, 409, 422))
 
 
-@app.get("/health", response_model=HealthOut, tags=["sistema"], summary="Estado del servidor (lo usa Render)")
+# ---------- health: Render's check and the keep-alive monitor (cron-job.org every 10 minutes)
+
+DB_PING_EVERY = 6 * 60 * 60  # seconds
+HEALTH_SUMMARY_EVERY = 60 * 60
+_health = {"db_checked": 0.0, "hits": 0, "since": time.monotonic()}
+
+
+def _ping_database_now_and_then() -> None:
+    """At most one tiny query every 6 hours: keeps the visit cheap and Supabase from pausing an idle project."""
+    now = time.monotonic()
+    if now - _health["db_checked"] < DB_PING_EVERY:
+        return
+    _health["db_checked"] = now
+    try:
+        with engine.connect() as conn:
+            conn.exec_driver_sql("SELECT 1")
+    except SQLAlchemyError as error:
+        logger.warning("Health: database ping failed: %s", error.__class__.__name__)
+
+
+@app.api_route("/health", methods=["GET", "HEAD"], response_model=HealthOut, tags=["sistema"],
+               summary="Estado del servidor (Render y el monitor que lo mantiene despierto)")
 def health() -> HealthOut:
+    _ping_database_now_and_then()
     return HealthOut(status="ok")
 
 
@@ -131,6 +165,13 @@ async def security_headers(request: Request, call_next):
 async def log_requests(request: Request, call_next):
     started = time.perf_counter()
     response = await call_next(request)
+    if request.url.path == "/health":
+        # Not one line per visit (a monitor calls it every few minutes): one summary per hour
+        _health["hits"] += 1
+        if time.monotonic() - _health["since"] >= HEALTH_SUMMARY_EVERY:
+            logger.info("Health: %d visitas en la última hora", _health["hits"])
+            _health["hits"], _health["since"] = 0, time.monotonic()
+        return response
     logger.info("%s %s -> %s (%.0f ms)", request.method, request.url.path, response.status_code,
                 (time.perf_counter() - started) * 1000)
     return response
@@ -147,6 +188,7 @@ FIELD_NAMES = {
     "emergency_contact_phone": "celular de emergencia", "relationship_to_player": "parentesco",
     "players": "deportistas", "amount": "valor", "method": "método de pago", "paid_on": "fecha de pago",
     "concept": "concepto", "period_month": "mes", "period_year": "año", "code": "código",
+    "jersey_number": "número de camiseta",
 }
 
 
@@ -215,6 +257,8 @@ async def http_handler(_request: Request, exc: StarletteHTTPException):
 @app.exception_handler(IntegrityError)
 async def integrity_handler(_request: Request, exc: IntegrityError):
     logger.warning("Integrity error: %s", exc.orig)
+    if is_jersey_conflict(exc):
+        return JSONResponse(status_code=409, content={"detail": JERSEY_TAKEN})
     return JSONResponse(
         status_code=409,
         content={"detail": "La operación choca con datos existentes (registro duplicado o en uso por otros datos)."},

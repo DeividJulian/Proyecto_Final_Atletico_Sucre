@@ -8,6 +8,7 @@ from models import Player, User
 from repositories import CategoryRepository, PlayerRepository, SettingsRepository
 from schemas import ApproveIn, PlayerAdminUpdate, RejectIn, WhatsAppMessageOut
 from services.errors import BadRequest, Conflict, NotFound
+from services.jerseys import JerseyService, commit_or_conflict
 from services.messages import money, render, template_for, whatsapp_link
 
 class EnrollmentService:
@@ -46,7 +47,8 @@ class EnrollmentService:
         player.rejection_reason = None
         player.approved_by_id = admin.id
         player.approved_at = datetime.now(timezone.utc)
-        self.session.commit()
+        JerseyService(self.session).check_player(player)  # the category may have changed
+        commit_or_conflict(self.session)
         return player
 
     def reject(self, player_id: int, data: RejectIn) -> Player:
@@ -69,7 +71,9 @@ class EnrollmentService:
             setattr(player, field, value)
         if player.enrollment_status == EnrollmentStatus.APPROVED and player.approved_at is None:
             player.approved_at = datetime.now(timezone.utc)
-        self.session.commit()
+        # New category or status (or number): the number must still be free there
+        JerseyService(self.session).check_player(player)
+        commit_or_conflict(self.session)
         return player
 
     def whatsapp_notice(self, player_id: int) -> WhatsAppMessageOut:

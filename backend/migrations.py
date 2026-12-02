@@ -42,8 +42,40 @@ def apply_migrations(engine: Engine) -> None:
 
     if "users" in tables:
         migrate_login_to_phone(engine)
+    if "players" in tables:
+        migrate_jersey_numbers(engine)
     if engine.dialect.name == "postgresql":
         enable_row_level_security(engine)
+
+
+def migrate_jersey_numbers(engine: Engine) -> None:
+    """Jersey 1-100 and unique per category among active players.
+
+    Old rows could repeat a number in a category (before this rule): the oldest player keeps it and the others are
+    left without number (the coach or the admin assigns a free one). Then the partial unique index is created.
+    """
+    active = "jersey_number IS NOT NULL AND enrollment_status IN ('pending', 'approved')"
+    with engine.begin() as conn:
+        if engine.dialect.name == "postgresql":
+            conn.execute(text("ALTER TABLE players DROP CONSTRAINT IF EXISTS ck_players_jersey"))
+            conn.execute(text(
+                "ALTER TABLE players ADD CONSTRAINT ck_players_jersey "
+                "CHECK (jersey_number IS NULL OR (jersey_number BETWEEN 1 AND 100))"
+            ))
+        rows = conn.execute(text(
+            f"SELECT id, category_id, jersey_number FROM players WHERE {active} AND category_id IS NOT NULL ORDER BY id"
+        )).all()
+        seen: set[tuple[int, int]] = set()
+        for player_id, category_id, number in rows:
+            if (category_id, number) in seen:
+                conn.execute(text("UPDATE players SET jersey_number = NULL WHERE id = :id"), {"id": player_id})
+                logger.warning("Player %s: repeated jersey %s in category %s removed", player_id, number, category_id)
+            else:
+                seen.add((category_id, number))
+        conn.execute(text(
+            "CREATE UNIQUE INDEX IF NOT EXISTS uq_players_category_jersey_active "
+            f"ON players (category_id, jersey_number) WHERE {active}"
+        ))
 
 
 def migrate_login_to_phone(engine: Engine) -> None:

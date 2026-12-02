@@ -98,6 +98,7 @@ def _strip_or_none(value: str | None) -> str | None:
 PersonName = Annotated[str, StringConstraints(min_length=2, max_length=80), AfterValidator(_name)]
 BirthDate = Annotated[date, AfterValidator(_birth_date)]
 Phone = Annotated[str, AfterValidator(_phone)]
+JerseyNumber = Annotated[int, Field(ge=1, le=100)]
 # Login identity of an account: normalized to +57XXXXXXXXXX
 LoginPhone = Annotated[str, AfterValidator(normalize_phone)]
 Document = Annotated[str, AfterValidator(_document)]
@@ -166,6 +167,9 @@ class PlayerIn(BaseModel):
     medical_notes: OptionalText = Field(default=None, max_length=1000)
     emergency_contact_name: Annotated[str, StringConstraints(min_length=3, max_length=120), AfterValidator(_name)]
     emergency_contact_phone: Phone
+    jersey_number: JerseyNumber | None = Field(
+        default=None, description="Número de camiseta elegido (1 a 100), libre en su categoría"
+    )
 
 
 class PlayerUpdate(BaseModel):
@@ -182,11 +186,12 @@ class PlayerUpdate(BaseModel):
     medical_notes: OptionalText = Field(default=None, max_length=1000)
     emergency_contact_name: Annotated[str, StringConstraints(min_length=3, max_length=120), AfterValidator(_name)] | None = None
     emergency_contact_phone: Phone | None = None
+    jersey_number: JerseyNumber | None = Field(default=None, description="Solo mientras la inscripción está pendiente")
 
 
 class PlayerSportsUpdate(BaseModel):
-    """Filled in by the coach."""
-    jersey_number: int | None = Field(default=None, ge=1, le=99)
+    """Filled in by the coach (or the admin)."""
+    jersey_number: JerseyNumber | None = None
     position: Position | None = None
 
 
@@ -194,6 +199,12 @@ class PlayerAdminUpdate(PlayerUpdate, PlayerSportsUpdate):
     category_id: int | None = None
     monthly_fee: int | None = Field(default=None, ge=0)
     enrollment_status: EnrollmentStatus | None = None
+
+
+class JerseyNumbersOut(BaseModel):
+    category_id: int | None
+    category_name: str | None
+    available: list[int] = Field(description="Números libres del 1 al 100 en esa categoría")
 
 
 class RegisterIn(BaseModel):

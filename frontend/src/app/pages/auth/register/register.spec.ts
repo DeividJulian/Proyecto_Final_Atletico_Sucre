@@ -49,11 +49,11 @@ describe('Register wizard', () => {
     const child = {
       first_names: 'Juan', last_names: 'Gómez', document_number: '1085333444', birth_date: '2015-05-10', sex: 'M',
       school_name: 'Champagnat', school_shift: 'morning', eps: 'Nueva EPS',
-      emergency_contact_name: 'Pedro Gómez', emergency_contact_phone: '3001112233',
+      emergency_contact_name: 'Pedro Gómez', emergency_contact_phone: '3001112233', jersey_number: 10,
     };
     component['players'].at(0).patchValue(child);
     component.addPlayer();
-    component['players'].at(1).patchValue({ ...child, first_names: 'Ana', document_number: '1085333444', sex: 'F' });
+    component['players'].at(1).patchValue({ ...child, first_names: 'Ana', document_number: '1085333444', sex: 'F', jersey_number: 7 });
     component.next();
     expect(component.step()).toBe(1); // same document twice
     component['players'].at(1).patchValue({ document_number: '1085555666' });
@@ -70,11 +70,25 @@ describe('Register wizard', () => {
     await component.submit();
     const request = TestBed.inject(HttpTestingController).expectOne(`${API_URL}/auth/register`);
     expect(request.request.body.players.length).toBe(2);
+    expect(request.request.body.players.map((p: { jersey_number: number }) => p.jersey_number)).toEqual([10, 7]);
     expect(request.request.body.accept_data_policy).toBe(true);
     expect(request.request.body.guardian.phone).toBe('3218543957');
     expect(request.request.body.email).toBeUndefined(); // the login is the guardian's WhatsApp
     request.flush({ access_token: 't', token_type: 'bearer', user: { id: 1, phone: '+573218543957', role: 'parent',
       is_admin: false, is_active: true, must_change_password: false, display_name: 'Laura Gómez' } });
     expect(navigate).toHaveBeenCalledWith('/padre');
+  });
+
+  it('a 409 for a jersey number reloads the lists and goes back to the children step', async () => {
+    const { component } = create();
+    component.step.set(3);
+    const before = component.jerseyRefresh();
+    await component.submit();
+    TestBed.inject(HttpTestingController)
+      .expectOne(`${API_URL}/auth/register`)
+      .flush({ detail: 'Ese número ya no está disponible, elige otro.' }, { status: 409, statusText: 'Conflict' });
+    expect(component.jerseyRefresh()).toBe(before + 1);
+    expect(component.step()).toBe(1);
+    expect(component.error()).toContain('número');
   });
 });

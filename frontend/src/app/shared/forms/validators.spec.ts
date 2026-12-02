@@ -69,7 +69,10 @@ describe('family forms', () => {
       school_name: 'Champagnat', school_shift: 'morning', eps: 'Nueva EPS',
       emergency_contact_name: 'Pedro Gómez', emergency_contact_phone: '3001112233',
     });
+    expect(player.valid).toBe(false); // the jersey number is required
+    player.patchValue({ jersey_number: 10 });
     expect(player.valid).toBe(true);
     expect(playerPayload(player).allergies).toBeNull();
+    expect(playerPayload(player).jersey_number).toBe(10);
   });
 });

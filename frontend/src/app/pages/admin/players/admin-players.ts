@@ -86,7 +86,7 @@ interface Draft {
                 </div>
                 <div class="field">
                   <label [for]="'j' + p.id">Dorsal</label>
-                  <input [id]="'j' + p.id" type="number" min="1" max="99" [(ngModel)]="d.jersey_number" />
+                  <input [id]="'j' + p.id" type="number" min="1" max="100" [(ngModel)]="d.jersey_number" />
                 </div>
                 <div class="field field--wide">
                   <label [for]="'p' + p.id">Posición</label>

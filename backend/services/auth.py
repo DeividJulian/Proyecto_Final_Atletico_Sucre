@@ -2,6 +2,7 @@
 import logging
 from datetime import date, datetime, timezone
 
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from enums import ConsentType, EnrollmentStatus, Role
@@ -19,6 +20,7 @@ from schemas import ChangePasswordIn, PlayerIn, RegisterIn
 from security import hash_password, verify_password
 from services.category_strategy import CategoryStrategy
 from services.errors import BadRequest, Conflict, Unauthorized
+from services.jerseys import JERSEY_TAKEN, JerseyService, commit_or_conflict, is_jersey_conflict
 
 logger = logging.getLogger("atletico.auth")
 
@@ -47,6 +49,7 @@ class PlayerFactory:
                 f"No hay una categoría para deportistas nacidos en {data.birth_date.year}. "
                 "Escríbenos por WhatsApp para revisar el caso."
             )
+        JerseyService(self.players.session).ensure_free(category, data.jersey_number)
         settings = self.settings.get_or_create()
         fee = settings.monthly_fee
         if siblings_before > 0 and settings.sibling_discount_percent:
@@ -85,8 +88,17 @@ class AuthService:
             user = self.users.add(User(phone=phone, password_hash=hash_password(data.password), role=Role.PARENT))
             guardian = self.guardians.add(Guardian(user=user, **data.guardian.model_dump()))
             players = []
+            chosen: dict[tuple[int, int], str] = {}  # (category, number) → first child that took it
             for index, player_data in enumerate(data.players):
                 player = self.player_factory.build(player_data, guardian, siblings_before=index)
+                if player.jersey_number is not None:
+                    key = (player.category.id, player.jersey_number)
+                    if key in chosen:
+                        raise Conflict(
+                            f"{chosen[key]} y {player.first_names} están en {player.category.name}: no pueden tener el "
+                            f"mismo número ({player.jersey_number}). Elige otro para uno de ellos."
+                        )
+                    chosen[key] = player.first_names
                 self.session.add(player)
                 players.append(player)
 
@@ -105,7 +117,13 @@ class AuthService:
                         user_agent=(user_agent or "")[:300] or None,
                     )
                 )
-            self.session.commit()
+            commit_or_conflict(self.session)
+        except IntegrityError as error:
+            # Another family took the same number between the check and the save (partial unique index)
+            self.session.rollback()
+            if is_jersey_conflict(error):
+                raise Conflict(JERSEY_TAKEN) from error
+            raise
         except Exception:
             self.session.rollback()
             raise

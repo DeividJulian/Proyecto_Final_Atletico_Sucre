@@ -48,6 +48,7 @@ export function playerForm(initial?: Partial<PlayerInput>) {
     medical_notes: text(initial?.medical_notes ?? '', Validators.maxLength(1000)),
     emergency_contact_name: text(initial?.emergency_contact_name, Validators.required, Validators.minLength(3), Validators.maxLength(120), personName),
     emergency_contact_phone: text(initial?.emergency_contact_phone, Validators.required, colombianPhone),
+    jersey_number: new FormControl<number | null>(initial?.jersey_number ?? null, { validators: [Validators.required] }),
   });
 }
 
@@ -88,7 +89,14 @@ export function playerPayload(form: PlayerForm): PlayerInput {
     medical_notes: orNull(v.medical_notes),
     emergency_contact_name: v.emergency_contact_name.trim(),
     emergency_contact_phone: normalizePhone(v.emergency_contact_phone),
+    jersey_number: v.jersey_number === null ? null : Number(v.jersey_number),
   };
+}
+
+/** The API answers 409 with this text when another family took the number a moment before. */
+export function isJerseyConflict(error: unknown): boolean {
+  const detail = (error as { status?: number; error?: { detail?: unknown } })?.error?.detail;
+  return (error as { status?: number })?.status === 409 && typeof detail === 'string' && /número/i.test(detail);
 }
 
 /** Marks every control as touched so the errors show (used when pressing "Continuar"). */

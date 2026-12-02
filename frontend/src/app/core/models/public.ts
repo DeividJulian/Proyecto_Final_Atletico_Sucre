@@ -51,6 +51,17 @@ export interface Coach {
   is_public: boolean;
 }
 
+/** GET /public/jersey-numbers */
+export interface JerseyNumbers {
+  category_id: number | null;
+  category_name: string | null;
+  available: number[];
+}
+
+/** Jersey numbers go from 1 to 100. */
+export const JERSEY_MIN = 1;
+export const JERSEY_MAX = 100;
+
 export interface PublicClub {
   enrollment_fee: number;
   monthly_fee: number;

@@ -3,7 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { Observable, catchError, of, throwError } from 'rxjs';
 
 import { API_URL } from '../config/api-url';
-import { AppRelease, Category, Coach, GalleryItem, News, PublicClub, ScheduleItem, Venue } from '../models/public';
+import { AppRelease, Category, Coach, GalleryItem, JerseyNumbers, News, PublicClub, ScheduleItem, Venue } from '../models/public';
 
 /** Read-only calls to the public endpoints of the API (no session needed). */
 @Injectable({ providedIn: 'root' })
@@ -12,6 +12,11 @@ export class PublicApiService {
 
   club(): Observable<PublicClub> {
     return this.http.get<PublicClub>(`${API_URL}/public/club`);
+  }
+
+  /** Free jersey numbers in the category a child would get (birth date + sex) or in a given category. */
+  jerseyNumbers(query: { birth_date: string; sex: string } | { category_id: number }): Observable<JerseyNumbers> {
+    return this.http.get<JerseyNumbers>(`${API_URL}/public/jersey-numbers`, { params: { ...query } as Record<string, string> });
   }
 
   categories(): Observable<Category[]> {

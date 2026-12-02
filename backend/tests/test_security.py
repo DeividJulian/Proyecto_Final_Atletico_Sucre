@@ -168,3 +168,39 @@ def test_cors_rejects_vercel_preview_urls(client):
     preview = client.options("/health", headers={"Origin": "https://atletico-sucre-git-x.vercel.app",
                                                  "Access-Control-Request-Method": "GET"})
     assert "access-control-allow-origin" not in preview.headers
+
+
+# ---------- /health for the keep-alive monitor
+
+def test_health_is_light_and_quiet(client, caplog, monkeypatch):
+    import logging
+
+    import main
+
+    calls = []
+    monkeypatch.setitem(main._health, "db_checked", 0.0)
+    real_connect = main.engine.connect
+    monkeypatch.setattr(main.engine, "connect", lambda *a, **k: calls.append(1) or real_connect(*a, **k))
+    caplog.set_level(logging.INFO, logger="atletico.api")
+    for _ in range(30):
+        assert client.get("/health").json() == {"status": "ok"}
+    assert client.head("/health").status_code == 200
+    assert len(calls) == 1  # one tiny database ping, not one per visit
+    api_lines = [r.getMessage() for r in caplog.records if r.name == "atletico.api"]
+    assert not any("/health" in line for line in api_lines)  # no log line per visit
+
+    # Never limited (the monitor calls it all day)
+    for _ in range(200):
+        assert client.get("/health").status_code == 200
+
+
+def test_uvicorn_access_log_hides_health():
+    import logging
+
+    import main
+
+    record = logging.LogRecord("uvicorn.access", logging.INFO, "", 0, '%s - "%s %s HTTP/%s" %d',
+                               ("1.2.3.4", "GET", "/health", "1.1", 200), None)
+    assert main._SkipHealthAccessLog().filter(record) is False
+    record.args = ("1.2.3.4", "GET", "/public/club", "1.1", 200)
+    assert main._SkipHealthAccessLog().filter(record) is True
