@@ -40,7 +40,7 @@ const _gap = SizedBox(height: AppSpace.lg);
 const _smallGap = SizedBox(height: AppSpace.sm);
 
 /// "¿Olvidaste tu contraseña?" without email.
-/// - With the club's WhatsApp bot: the parent sends "RECUPERAR <code>" from their own WhatsApp; the app checks every
+/// - With the club's WhatsApp bot: the parent sends `RECUPERAR CODE` from their own WhatsApp; the app checks every
 ///   3 s and, once WhatsApp confirms it, asks for the new password.
 /// - Without the bot (or if the parent has no access to that WhatsApp): write to the club for a temporary password.
 class RecoverPasswordScreen extends ConsumerStatefulWidget {

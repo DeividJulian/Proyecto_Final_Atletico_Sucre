@@ -93,7 +93,7 @@ class RecoveryStart {
   final String requestId;
   final String code;
 
-  /// wa.me/<bot>?text=RECUPERAR <code>
+  /// `wa.me/BOT?text=RECUPERAR CODE` (the club bot and the 6 digits)
   final String whatsappUrl;
 
   factory RecoveryStart.fromJson(Map<String, dynamic> json) => RecoveryStart(
