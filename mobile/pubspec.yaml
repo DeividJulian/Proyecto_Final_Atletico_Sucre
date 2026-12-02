@@ -33,7 +33,12 @@ dev_dependencies:
 flutter:
   uses-material-design: true
   assets:
-    - assets/escudo.png
+    - assets/escudo_256.webp
+  # Titles use the website's font, bundled (nothing is downloaded at run time). Licence: assets/fonts/OFL.txt
+  fonts:
+    - family: Oswald
+      fonts:
+        - asset: assets/fonts/Oswald-Variable.ttf
 
 # App icon from the club crest: dart run flutter_launcher_icons
 flutter_launcher_icons:

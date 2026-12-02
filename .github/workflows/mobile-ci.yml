@@ -48,10 +48,23 @@ jobs:
         run: flutter pub get
 
       - name: Análisis estático
-        run: flutter analyze --no-fatal-infos
+        run: flutter analyze
 
-      - name: Pruebas
-        run: flutter test
+      - name: Pruebas (unitarias y de widgets)
+        run: flutter test --exclude-tags golden
+
+      - name: Capturas de pantalla (golden, 6 tamaños × 2 escalas de texto)
+        # Generates the screenshots and fails if any screen overflows at any size or text scale
+        run: flutter test --tags golden --update-goldens
+
+      - name: Subir las capturas
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: capturas-app
+          path: mobile/test/golden/goldens/
+          if-no-files-found: warn
+          retention-days: 30
 
       - name: Espejo de Maven Central (solo en CI)
         shell: bash

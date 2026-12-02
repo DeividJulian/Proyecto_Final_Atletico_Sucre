@@ -1,0 +1,121 @@
+// Screenshots of the main screens in 6 window sizes and 2 text scales (CI uploads them as an artifact).
+// Each case also fails if anything overflows (Flutter reports RenderFlex overflows as test errors).
+@Tags(['golden'])
+library;
+
+import 'dart:io';
+
+import 'package:atletico_sucre/app.dart';
+import 'package:atletico_sucre/core/router.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/date_symbol_data_local.dart';
+
+import 'fixtures.dart';
+
+/// Window sizes (dp) from Android Go phones to big tablets.
+const sizes = [Size(320, 640), Size(360, 800), Size(393, 873), Size(412, 915), Size(600, 1024), Size(800, 1280)];
+const scales = [1.0, 1.5];
+const pixelRatio = 2.0;
+
+Future<void> _loadFonts() async {
+  final oswald = FontLoader('Oswald')..addFont(rootBundle.load('assets/fonts/Oswald-Variable.ttf'));
+  await oswald.load();
+  // Body text uses Roboto (Android's system font) and icons use Material Icons: both come with the Flutter SDK
+  final root = Platform.environment['FLUTTER_ROOT'];
+  final dir = root == null ? null : Directory('$root/bin/cache/artifacts/material_fonts');
+  if (dir == null || !dir.existsSync()) return;
+  final roboto = FontLoader('Roboto');
+  final icons = FontLoader('MaterialIcons');
+  for (final file in dir.listSync().whereType<File>()) {
+    final name = file.uri.pathSegments.last;
+    if (name.startsWith('Roboto-') && name.endsWith('.ttf') && !name.contains('Italic')) {
+      roboto.addFont(Future.value(ByteData.sublistView(file.readAsBytesSync())));
+    } else if (name == 'MaterialIcons-Regular.otf') {
+      icons.addFont(Future.value(ByteData.sublistView(file.readAsBytesSync())));
+    }
+  }
+  await roboto.load();
+  await icons.load();
+}
+
+String _name(String screen, Size size, double scale) =>
+    'goldens/${screen}_${size.width.toInt()}x${size.height.toInt()}_x${scale.toStringAsFixed(1)}.png';
+
+/// Pumps the real app (router, theme, frame) with fake data, in the given window, at the given route.
+Future<void> _pumpApp(
+  WidgetTester tester, {
+  required Size size,
+  required double scale,
+  required String location,
+  bool signedIn = true,
+  Future<void> Function(WidgetTester tester)? then,
+}) async {
+  tester.view.physicalSize = size * pixelRatio;
+  tester.view.devicePixelRatio = pixelRatio;
+  // Edge-to-edge phone: status bar with a camera cutout on top, gesture bar at the bottom
+  tester.view.padding = const FakeViewPadding(top: 32 * pixelRatio, bottom: 24 * pixelRatio);
+  tester.view.viewPadding = const FakeViewPadding(top: 32 * pixelRatio, bottom: 24 * pixelRatio);
+  tester.platformDispatcher.textScaleFactorTestValue = scale;
+  addTearDown(tester.view.reset);
+  addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+  final container = ProviderContainer(overrides: overrides(user: signedIn ? parentUser : null));
+  addTearDown(container.dispose);
+  await tester.pumpWidget(UncontrolledProviderScope(container: container, child: const AtleticoSucreApp()));
+  await tester.pumpAndSettle();
+  container.read(routerProvider).go(location);
+  await tester.pumpAndSettle();
+  if (then != null) {
+    await then(tester);
+    await tester.pumpAndSettle();
+  }
+  // Decode the crest image for real before the screenshot
+  await tester.runAsync(() async {
+    for (final element in find.byType(Image).evaluate()) {
+      final image = element.widget as Image;
+      await precacheImage(image.image, element);
+    }
+  });
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  setUpAll(() async {
+    await initializeDateFormatting('es');
+    await _loadFonts();
+  });
+
+  final screens = <String, ({String location, bool signedIn, Future<void> Function(WidgetTester)? then})>{
+    'login': (location: '/login', signedIn: false, then: null),
+    'recuperar_clave': (location: '/recuperar-clave', signedIn: false, then: null),
+    'mis_hijos': (location: '/hijos', signedIn: true, then: null),
+    'ficha_hijo': (location: '/hijos/1', signedIn: true, then: null),
+    'pagos_hijo': (
+      location: '/hijos/1',
+      signedIn: true,
+      then: (tester) async => tester.tap(find.text('Pagos')),
+    ),
+    'avisos': (location: '/avisos', signedIn: true, then: null),
+  };
+
+  for (final entry in screens.entries) {
+    for (final size in sizes) {
+      for (final scale in scales) {
+        testWidgets('${entry.key} ${size.width.toInt()}x${size.height.toInt()} texto x$scale', (tester) async {
+          await _pumpApp(
+            tester,
+            size: size,
+            scale: scale,
+            location: entry.value.location,
+            signedIn: entry.value.signedIn,
+            then: entry.value.then,
+          );
+          await expectLater(find.byType(AtleticoSucreApp), matchesGoldenFile(_name(entry.key, size, scale)));
+        });
+      }
+    }
+  }
+}

@@ -3,9 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/labels.dart';
-import '../../core/theme.dart';
 import '../../data/models/player.dart';
-import '../../shared/widgets.dart';
+import '../../ui/components.dart';
+import '../../ui/responsive.dart';
+import '../../ui/tokens.dart';
 import '../auth/auth_controller.dart';
 import 'children_providers.dart';
 import 'player_avatar.dart';
@@ -17,22 +18,12 @@ class ChildrenScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final user = ref.watch(authControllerProvider).valueOrNull;
     final children = ref.watch(childrenProvider);
+    final text = Theme.of(context).textTheme;
 
     return Scaffold(
       appBar: AppBar(
-        title: Row(
-          children: [
-            Image.asset('assets/escudo.png', width: 34, height: 34),
-            const SizedBox(width: 10),
-            const Text('Mis hijos', style: TextStyle(fontWeight: FontWeight.w800)),
-          ],
-        ),
+        title: const Text('Mis hijos'),
         actions: [
-          IconButton(
-            tooltip: 'Avisos',
-            icon: const Icon(Icons.campaign_outlined),
-            onPressed: () => context.push('/avisos'),
-          ),
           IconButton(
             tooltip: 'Cerrar sesión',
             icon: const Icon(Icons.logout),
@@ -41,105 +32,83 @@ class ChildrenScreen extends ConsumerWidget {
         ],
       ),
       body: RefreshIndicator(
-        color: ClubColors.red,
         onRefresh: () => ref.refresh(childrenProvider.future),
-        child: children.when(
-          loading: () => const Center(child: CircularProgressIndicator(color: ClubColors.red)),
-          error: (error, _) => ListView(children: [
-            const SizedBox(height: 80),
-            ErrorView(message: error.toString(), onRetry: () => ref.invalidate(childrenProvider)),
-          ]),
-          data: (list) => ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
-              Text('Hola, ${user?.firstName ?? ''}',
-                  style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900)),
-              const Text('Toca a tu hijo para ver su horario, sede y más.',
-                  style: TextStyle(color: ClubColors.gray)),
-              const SizedBox(height: 16),
-              if (list.isEmpty)
-                const Card(
-                  child: Padding(
-                    padding: EdgeInsets.all(24),
-                    child: Text('Todavía no tienes hijos inscritos.', textAlign: TextAlign.center),
-                  ),
-                ),
-              for (final player in list) ...[
-                _ChildCard(player: player),
-                const SizedBox(height: 12),
-              ],
-            ],
-          ),
+        child: PageList(
+          maxWidth: AppSizes.wideContentWidth,
+          children: [
+            Text('Hola, ${user?.firstName ?? ''}', style: text.headlineMedium, maxLines: 2, overflow: TextOverflow.ellipsis),
+            const SizedBox(height: AppSpace.xs),
+            Text('Toca a tu hijo para ver su horario, asistencia y pagos.', style: text.bodySmall),
+            const SizedBox(height: AppSpace.lg),
+            children.when(
+              loading: () => const SkeletonList(),
+              error: (error, _) => ErrorState(message: error.toString(), onRetry: () => ref.invalidate(childrenProvider)),
+              data: (list) => list.isEmpty
+                  ? const EmptyState(message: 'Todavía no tienes hijos inscritos.', icon: Icons.family_restroom_outlined)
+                  : ResponsiveGrid(children: [for (final player in list) ChildCard(player: player)]),
+            ),
+          ],
         ),
       ),
     );
   }
 }
 
-class _ChildCard extends StatelessWidget {
-  const _ChildCard({required this.player});
+/// Card of one child in "Mis hijos".
+class ChildCard extends StatelessWidget {
+  const ChildCard({super.key, required this.player});
 
   final Player player;
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: () => context.push('/hijos/${player.id}'),
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+    final text = Theme.of(context).textTheme;
+    final scheme = Theme.of(context).colorScheme;
+    return AppCard(
+      onTap: () => context.push('/hijos/${player.id}'),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
             children: [
-              Row(
-                children: [
-                  PlayerAvatar(player: player),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(player.fullName, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-                        const SizedBox(height: 4),
-                        StatusPill(
-                          text: Labels.enrollment(player.enrollmentStatus),
-                          tone: enrollmentTone(player.enrollmentStatus),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const Icon(Icons.chevron_right, color: ClubColors.gray),
-                ],
-              ),
-              const SizedBox(height: 12),
-              Wrap(
-                spacing: 24,
-                runSpacing: 4,
-                children: [
-                  InfoRow(label: 'Categoría', value: player.category?.name ?? 'Por asignar'),
-                  InfoRow(label: 'Edad', value: '${player.age} años'),
-                  InfoRow(label: 'Entrena en', value: Labels.trainingShift(player.trainingShift)),
-                  InfoRow(label: 'Mensualidad', value: Formats.cop(player.monthlyFee)),
-                ],
-              ),
-              if (player.enrollmentStatus == 'pending')
-                const Padding(
-                  padding: EdgeInsets.only(top: 8),
-                  child: Text(
-                    'El club está revisando la inscripción. Te avisaremos por correo cuando sea aprobada.',
-                    style: TextStyle(color: Color(0xFF7A5A00), fontSize: 13),
-                  ),
+              PlayerAvatar(player: player),
+              const SizedBox(width: AppSpace.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(player.fullName, style: text.titleMedium, maxLines: 2, overflow: TextOverflow.ellipsis),
+                    const SizedBox(height: AppSpace.xs),
+                    StatusBadge.enrollment(player.enrollmentStatus, Labels.enrollment(player.enrollmentStatus)),
+                  ],
                 ),
-              if (player.enrollmentStatus == 'rejected' && player.rejectionReason != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: Text('Motivo: ${player.rejectionReason}',
-                      style: const TextStyle(color: ClubColors.redDark, fontSize: 13)),
-                ),
+              ),
+              Icon(Icons.chevron_right, color: scheme.onSurfaceVariant),
             ],
           ),
-        ),
+          const SizedBox(height: AppSpace.sm),
+          Wrap(
+            spacing: AppSpace.xl,
+            runSpacing: 0,
+            children: [
+              InfoRow(label: 'Categoría', value: player.category?.name ?? 'Por asignar'),
+              InfoRow(label: 'Edad', value: '${player.age} años'),
+              InfoRow(label: 'Entrena en', value: Labels.trainingShift(player.trainingShift)),
+              InfoRow(label: 'Mensualidad', value: Formats.cop(player.monthlyFee)),
+            ],
+          ),
+          if (player.enrollmentStatus == 'pending') ...[
+            const SizedBox(height: AppSpace.sm),
+            const NoticeBox(
+              kind: BadgeKind.warning,
+              message: 'El club está revisando la inscripción. Te avisaremos por WhatsApp cuando sea aprobada.',
+            ),
+          ],
+          if (player.enrollmentStatus == 'rejected' && player.rejectionReason != null) ...[
+            const SizedBox(height: AppSpace.sm),
+            NoticeBox(message: 'Motivo: ${player.rejectionReason}'),
+          ],
+        ],
       ),
     );
   }

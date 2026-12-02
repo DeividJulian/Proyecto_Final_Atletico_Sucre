@@ -37,3 +37,6 @@ referencia-ai-studio/**/dist/
 *.b64
 credenciales*.txt
 key.properties
+
+# Golden screenshots are generated in CI and published as an artifact (not committed for now)
+mobile/test/golden/goldens/

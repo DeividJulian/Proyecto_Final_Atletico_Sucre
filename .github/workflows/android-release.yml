@@ -83,7 +83,7 @@ jobs:
         run: flutter analyze --no-fatal-infos
 
       - name: Pruebas
-        run: flutter test
+        run: flutter test --exclude-tags golden
 
       - name: Espejo de Maven Central (solo en CI)
         shell: bash

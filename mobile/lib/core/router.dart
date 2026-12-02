@@ -8,11 +8,15 @@ import '../features/auth/login_screen.dart';
 import '../features/avisos/announcements_screen.dart';
 import '../features/hijos/child_detail_screen.dart';
 import '../features/hijos/children_screen.dart';
-import 'theme.dart';
+import '../ui/app_shell.dart';
+import '../ui/components.dart';
+import '../ui/theme.dart';
+import '../ui/tokens.dart';
 
 const _publicPaths = {'/login', '/registro', '/recuperar-clave'};
 
-/// Navigation with redirect by session: without a session only the public screens; with one, "Mis hijos".
+/// Navigation with redirect by session: without a session only the public screens; with one, the parent's panel
+/// (bottom bar on phones, navigation rail on tablets).
 final routerProvider = Provider<GoRouter>((ref) {
   final refresh = ValueNotifier<int>(0);
   ref.listen(authControllerProvider, (_, __) => refresh.value++);
@@ -33,35 +37,56 @@ final routerProvider = Provider<GoRouter>((ref) {
       return null;
     },
     routes: [
-      GoRoute(path: '/inicio', builder: (_, __) => const _SplashScreen()),
+      GoRoute(path: '/inicio', builder: (_, __) => const SplashScreen()),
       GoRoute(path: '/login', builder: (_, __) => const LoginScreen()),
       GoRoute(path: '/registro', builder: (_, __) => const RegisterScreen()),
       GoRoute(path: '/recuperar-clave', builder: (_, __) => const RecoverPasswordScreen()),
       GoRoute(path: '/cambiar-clave', builder: (_, __) => const ChangePasswordScreen()),
-      GoRoute(path: '/avisos', builder: (_, __) => const AnnouncementsScreen()),
-      GoRoute(path: '/hijos', builder: (_, __) => const ChildrenScreen()),
-      GoRoute(
-        path: '/hijos/:id',
-        builder: (_, state) => ChildDetailScreen(playerId: int.parse(state.pathParameters['id']!)),
+      StatefulShellRoute.indexedStack(
+        builder: (context, state, shell) => AppShell(
+          shell: shell,
+          destinations: const [
+            ShellDestination(label: 'Mis hijos', icon: Icons.family_restroom_outlined, selectedIcon: Icons.family_restroom),
+            ShellDestination(label: 'Avisos', icon: Icons.campaign_outlined, selectedIcon: Icons.campaign),
+          ],
+        ),
+        branches: [
+          StatefulShellBranch(routes: [
+            GoRoute(
+              path: '/hijos',
+              builder: (_, __) => const ChildrenScreen(),
+              routes: [
+                GoRoute(
+                  path: ':id',
+                  builder: (_, state) => ChildDetailScreen(playerId: int.parse(state.pathParameters['id']!)),
+                ),
+              ],
+            ),
+          ]),
+          StatefulShellBranch(routes: [
+            GoRoute(path: '/avisos', builder: (_, __) => const AnnouncementsScreen()),
+          ]),
+        ],
       ),
     ],
   );
 });
 
-class _SplashScreen extends StatelessWidget {
-  const _SplashScreen();
+class SplashScreen extends StatelessWidget {
+  const SplashScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
+    final palette = ClubPalette.of(context);
     return Scaffold(
-      backgroundColor: ClubColors.black,
+      backgroundColor: palette.dark,
       body: Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Image.asset('assets/escudo.png', width: 120, height: 120),
-            const SizedBox(height: 20),
-            const CircularProgressIndicator(color: ClubColors.gold),
+            const ClubCrest(),
+            const SizedBox(height: AppSpace.xl),
+            CircularProgressIndicator(color: palette.gold),
           ],
         ),
       ),

@@ -4,8 +4,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'core/router.dart';
 import 'core/server_status.dart';
-import 'core/theme.dart';
-import 'shared/widgets.dart';
+import 'ui/components.dart';
+import 'ui/theme.dart';
+
+/// Text scale range supported without overflow (system setting 85 % to 200 %).
+const minTextScale = 0.85;
+const maxTextScale = 2.0;
 
 class AtleticoSucreApp extends ConsumerWidget {
   const AtleticoSucreApp({super.key});
@@ -24,22 +28,32 @@ class AtleticoSucreApp extends ConsumerWidget {
         GlobalWidgetsLocalizations.delegate,
         GlobalCupertinoLocalizations.delegate,
       ],
-      // The "Conectando con el servidor…" banner sits above every screen. While it is visible it already
-      // covers the status bar, so the screen below must not add that space again.
-      builder: (context, child) => Consumer(
-        builder: (context, ref, _) {
-          final status = ref.watch(serverStatusProvider);
-          final bannerVisible = status == ServerStatus.waking || status == ServerStatus.offline;
-          final page = child ?? const SizedBox.shrink();
-          return Column(
-            children: [
-              const ServerBanner(),
-              Expanded(
-                child: bannerVisible ? MediaQuery.removePadding(context: context, removeTop: true, child: page) : page,
-              ),
-            ],
-          );
-        },
+      builder: (context, child) => AppFrame(child: child ?? const SizedBox.shrink()),
+    );
+  }
+}
+
+/// Wraps every screen: clamps the system text scale and shows "Conectando con el servidor…" on top.
+/// While the banner is visible it already covers the status bar, so the screen below does not add that space again.
+class AppFrame extends ConsumerWidget {
+  const AppFrame({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final status = ref.watch(serverStatusProvider);
+    final bannerVisible = status == ServerStatus.waking || status == ServerStatus.offline;
+    return MediaQuery.withClampedTextScaling(
+      minScaleFactor: minTextScale,
+      maxScaleFactor: maxTextScale,
+      child: Column(
+        children: [
+          const ServerBanner(),
+          Expanded(
+            child: bannerVisible ? MediaQuery.removePadding(context: context, removeTop: true, child: child) : child,
+          ),
+        ],
       ),
     );
   }

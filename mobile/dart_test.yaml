@@ -1,0 +1,4 @@
+# Golden (screenshot) tests run in their own CI step with --update-goldens; the normal run excludes them.
+tags:
+  golden:
+    timeout: 3x

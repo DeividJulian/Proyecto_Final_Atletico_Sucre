@@ -1,0 +1,123 @@
+// Example data and provider overrides for the screenshot tests (no network).
+import 'dart:convert';
+
+import 'package:atletico_sucre/core/api_client.dart';
+import 'package:atletico_sucre/core/token_storage.dart';
+import 'package:atletico_sucre/data/models/player.dart';
+import 'package:atletico_sucre/data/models/session_user.dart';
+import 'package:atletico_sucre/data/models/tracking.dart';
+import 'package:atletico_sucre/data/repositories/auth_repository.dart';
+import 'package:atletico_sucre/features/auth/auth_controller.dart';
+import 'package:atletico_sucre/features/hijos/children_providers.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+
+const parentUser = SessionUser(
+  id: 7, phone: '+573000000001', role: 'parent', isAdmin: false, mustChangePassword: false,
+  displayName: 'María Fernanda Rosero',
+);
+
+Map<String, dynamic> _player(int id, String first, String last, String status, {String? reason}) => {
+      'id': id, 'first_names': first, 'last_names': last, 'full_name': '$first $last', 'document_type': 'TI',
+      'document_number': '10000000$id', 'birth_date': '2015-03-14', 'age': 11, 'sex': 'M',
+      'category': {'id': 4, 'name': 'Categoría 2014-2015', 'birth_year_from': 2014, 'birth_year_to': 2015},
+      'has_photo': false, 'jersey_number': status == 'approved' ? 10 : null, 'position': status == 'approved' ? 'forward' : null,
+      'school_name': 'Institución Educativa Champagnat de Ipiales', 'school_shift': 'morning', 'training_shift': 'afternoon',
+      'enrollment_status': status, 'rejection_reason': reason, 'monthly_fee': 65000,
+    };
+
+final players = [
+  Player.fromJson(_player(1, 'Mateo Alejandro', 'Rosero Benavides', 'approved')),
+  Player.fromJson(_player(2, 'Sofía Valentina', 'Rosero Benavides', 'pending')),
+];
+
+final detail = PlayerDetail.fromJson({
+  ..._player(1, 'Mateo Alejandro', 'Rosero Benavides', 'approved'),
+  'health': {
+    'eps': 'Nueva EPS', 'blood_type': 'O+', 'allergies': 'Ninguna', 'medical_notes': null,
+    'emergency_contact_name': 'Laura Benavides', 'emergency_contact_phone': '3001112233',
+  },
+  'schedule': [
+    {'session_id': 1, 'weekday': 2, 'weekday_name': 'Martes', 'start_time': '14:30:00', 'end_time': '17:30:00',
+     'venue_name': 'Cancha Grupo Cabal', 'shift': 'afternoon'},
+    {'session_id': 2, 'weekday': 4, 'weekday_name': 'Jueves', 'start_time': '14:30:00', 'end_time': '17:30:00',
+     'venue_name': 'Colegio Champagnat', 'shift': 'afternoon'},
+    {'session_id': 3, 'weekday': 6, 'weekday_name': 'Sábado', 'start_time': '08:30:00', 'end_time': '12:30:00',
+     'venue_name': 'Cancha Grupo Cabal', 'shift': 'all'},
+  ],
+});
+
+final account = AccountStatus.fromJson({
+  'player_id': 1, 'is_up_to_date': false, 'enrollment_paid': true, 'overdue_months': 1, 'amount_due': 65000,
+  'months': [
+    for (final (m, name, status) in [
+      (9, 'Septiembre', 'grace'), (10, 'Octubre', 'paid'), (11, 'Noviembre', 'overdue'), (12, 'Diciembre', 'due'),
+    ])
+      {'year': 2026, 'month': m, 'month_name': name, 'status': status, 'payment_id': null},
+  ],
+  'payments': [
+    {'id': 4, 'player_id': 1, 'concept': 'monthly', 'period_year': 2026, 'period_month': 10, 'amount': 65000,
+     'method': 'nequi', 'paid_on': '2026-10-03', 'reference_number': null, 'has_receipt': true, 'status': 'verified',
+     'rejection_reason': null, 'notes': null, 'created_at': '2026-10-03T15:00:00Z'},
+    {'id': 5, 'player_id': 1, 'concept': 'monthly', 'period_year': 2026, 'period_month': 11, 'amount': 65000,
+     'method': 'nequi', 'paid_on': '2026-11-04', 'reference_number': null, 'has_receipt': true, 'status': 'rejected',
+     'rejection_reason': 'La foto del comprobante no se ve completa', 'notes': null, 'created_at': '2026-11-04T15:00:00Z'},
+  ],
+});
+
+final attendance = AttendanceSummary.fromJson({
+  'total': 3, 'present': 2, 'absent': 1, 'excused': 0, 'late': 0, 'rate': 66.7,
+  'records': [
+    {'id': 1, 'session_date': '2026-11-24', 'status': 'present', 'training_session_id': 1, 'weekday': 2,
+     'start_time': '14:30:00', 'venue_name': 'Cancha Grupo Cabal'},
+    {'id': 2, 'session_date': '2026-11-26', 'status': 'absent', 'training_session_id': 2, 'weekday': 4,
+     'start_time': '14:30:00', 'venue_name': 'Colegio Champagnat'},
+  ],
+});
+
+final announcements = [
+  Announcement.fromJson({'id': 1, 'category_id': null, 'category_name': null, 'title': 'Partido amistoso este sábado',
+      'body': 'Nos vemos a las 8:00 a. m. en la Cancha Grupo Cabal con el uniforme principal.',
+      'created_at': '2026-11-28T10:00:00Z', 'expires_at': null}),
+  Announcement.fromJson({'id': 2, 'category_id': 4, 'category_name': 'Categoría 2014-2015',
+      'title': 'Cambio de horario', 'body': 'El jueves entrenamos de 3:00 a 6:00 p. m.',
+      'created_at': '2026-11-27T10:00:00Z', 'expires_at': null}),
+];
+
+const club = ClubInfo(
+  whatsapp: '573218543957', enrollmentFee: 20000, dueDay: 5, nequiNumber: '3218543957',
+  nequiHolder: 'Club Atlético Sucre', paymentContactMessage: null,
+);
+
+class FakeAuthController extends AuthController {
+  FakeAuthController(this.user);
+
+  final SessionUser? user;
+
+  @override
+  Future<SessionUser?> build() async => user;
+}
+
+/// Auth repository whose API answers from memory (recovery screen: the WhatsApp bot is enabled).
+AuthRepository fakeAuthRepository() {
+  final client = MockClient((request) async {
+    final body = request.url.path == '/auth/password/methods' ? {'whatsapp_bot': true} : <String, dynamic>{};
+    return http.Response.bytes(utf8.encode(jsonEncode(body)), 200, headers: {'content-type': 'application/json'});
+  });
+  final tokens = MemoryTokenStorage();
+  return AuthRepository(ApiClient(tokens, client: client, baseUrl: 'https://api.test'), tokens);
+}
+
+List<Override> overrides({SessionUser? user = parentUser}) => [
+      authControllerProvider.overrideWith(() => FakeAuthController(user)),
+      authRepositoryProvider.overrideWithValue(fakeAuthRepository()),
+      childrenProvider.overrideWith((ref) async => players),
+      childDetailProvider.overrideWith((ref, id) async => detail),
+      childPhotoProvider.overrideWith((ref, id) async => null),
+      attendanceProvider.overrideWith((ref, id) async => attendance),
+      accountProvider.overrideWith((ref, id) async => account),
+      notesProvider.overrideWith((ref, id) async => <CoachNote>[]),
+      announcementsProvider.overrideWith((ref) async => announcements),
+      clubProvider.overrideWith((ref) async => club),
+    ];

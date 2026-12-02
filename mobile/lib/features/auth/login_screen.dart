@@ -2,8 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../core/theme.dart';
 import '../../core/validators.dart';
+import '../../ui/components.dart';
+import '../../ui/responsive.dart';
+import '../../ui/theme.dart';
+import '../../ui/tokens.dart';
 import 'auth_controller.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
@@ -30,13 +33,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   Future<void> _submit() async {
     if (!(_form.currentState?.validate() ?? false) || _loading) return;
+    FocusScope.of(context).unfocus();
     setState(() {
       _loading = true;
       _error = null;
     });
     try {
       await ref.read(authControllerProvider.notifier).login(_phone.text, _password.text);
-      // The router takes the parent to "Mis hijos"
+      // The router opens the panel
     } catch (error) {
       if (mounted) setState(() => _error = error.toString());
     } finally {
@@ -46,101 +50,98 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final palette = ClubPalette.of(context);
+    final text = Theme.of(context).textTheme;
+    final onDark = Theme.of(context).colorScheme.onInverseSurface;
+    final size = WindowSize.of(context);
+    final crest = size == WindowSize.small ? AppSizes.crest * 0.7 : AppSizes.crest;
+
     return Scaffold(
-      backgroundColor: ClubColors.black,
+      backgroundColor: palette.dark,
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.all(20),
+            padding: EdgeInsets.all(size.gutter),
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 440),
+              constraints: const BoxConstraints(maxWidth: AppSizes.formWidth),
               child: Column(
                 children: [
-                  Image.asset('assets/escudo.png', width: 110, height: 110),
-                  const SizedBox(height: 12),
-                  const Text(
+                  ClubCrest(size: crest),
+                  const SizedBox(height: AppSpace.md),
+                  Text(
                     'ATLÉTICO SUCRE',
-                    style: TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.w900, letterSpacing: 1),
+                    textAlign: TextAlign.center,
+                    style: text.headlineMedium?.copyWith(color: onDark, letterSpacing: 1),
                   ),
-                  const Text(
+                  Text(
                     'EMBAJADORES DEL SUR',
-                    style: TextStyle(color: ClubColors.goldLight, letterSpacing: 2, fontWeight: FontWeight.w600),
+                    textAlign: TextAlign.center,
+                    style: text.labelLarge?.copyWith(color: palette.goldLight, letterSpacing: 2),
                   ),
-                  const SizedBox(height: 24),
-                  Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(20),
-                      child: Form(
-                        key: _form,
+                  const SizedBox(height: AppSpace.xl),
+                  AppCard(
+                    padding: EdgeInsets.all(size == WindowSize.small ? AppSpace.lg : AppSpace.xl),
+                    child: Form(
+                      key: _form,
+                      child: AutofillGroup(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            const Text('Ingresar',
-                                style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
-                            const Text('Entra con tu número de WhatsApp', style: TextStyle(color: ClubColors.gray)),
-                            const SizedBox(height: 16),
+                            Text('Ingresar', style: text.headlineSmall),
+                            const SizedBox(height: AppSpace.xs),
+                            Text('Entra con tu número de WhatsApp', style: text.bodySmall),
+                            const SizedBox(height: AppSpace.lg),
                             if (_error != null) ...[
-                              Container(
-                                padding: const EdgeInsets.all(12),
-                                decoration: BoxDecoration(
-                                  color: ClubColors.redSoft,
-                                  borderRadius: BorderRadius.circular(10),
-                                  border: const Border(left: BorderSide(color: ClubColors.red, width: 4)),
-                                ),
-                                child: Text(_error!, style: const TextStyle(color: ClubColors.redDark)),
-                              ),
-                              const SizedBox(height: 12),
+                              NoticeBox(message: _error!),
+                              const SizedBox(height: AppSpace.md),
                             ],
                             TextFormField(
                               controller: _phone,
                               keyboardType: TextInputType.phone,
                               autofillHints: const [AutofillHints.telephoneNumberNational],
                               textInputAction: TextInputAction.next,
-                              decoration: const InputDecoration(
-                                labelText: 'Celular (WhatsApp)',
-                                hintText: '321 854 3957',
-                              ),
+                              decoration: const InputDecoration(labelText: 'Celular (WhatsApp)', hintText: '321 854 3957'),
                               validator: Validators.phone,
                             ),
-                            const SizedBox(height: 12),
+                            const SizedBox(height: AppSpace.md),
                             TextFormField(
                               controller: _password,
                               obscureText: !_showPassword,
                               autofillHints: const [AutofillHints.password],
+                              textInputAction: TextInputAction.done,
                               onFieldSubmitted: (_) => _submit(),
                               decoration: InputDecoration(
                                 labelText: 'Contraseña',
                                 suffixIcon: IconButton(
-                                  tooltip: _showPassword ? 'Ocultar' : 'Ver',
-                                  icon: Icon(_showPassword ? Icons.visibility_off : Icons.visibility),
+                                  tooltip: _showPassword ? 'Ocultar contraseña' : 'Ver contraseña',
+                                  icon: Icon(_showPassword ? Icons.visibility_off_outlined : Icons.visibility_outlined),
                                   onPressed: () => setState(() => _showPassword = !_showPassword),
                                 ),
                               ),
                               validator: (value) => Validators.required(value),
                             ),
-                            const SizedBox(height: 20),
-                            FilledButton(
-                              onPressed: _loading ? null : _submit,
-                              child: Text(_loading ? 'Ingresando…' : 'Ingresar'),
-                            ),
-                            const SizedBox(height: 8),
+                            const SizedBox(height: AppSpace.xl),
+                            PrimaryButton(label: _loading ? 'Ingresando…' : 'Ingresar', busy: _loading, onPressed: _submit),
+                            const SizedBox(height: AppSpace.sm),
                             TextButton(
                               onPressed: () => context.push('/recuperar-clave'),
-                              child: const Text('¿Olvidaste tu contraseña?'),
+                              child: const Text('¿Olvidaste tu contraseña?', textAlign: TextAlign.center),
                             ),
                           ],
                         ),
                       ),
                     ),
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: AppSpace.lg),
                   OutlinedButton(
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: Colors.white,
-                      side: const BorderSide(color: Colors.white, width: 1.5),
+                      foregroundColor: onDark,
+                      side: BorderSide(color: onDark, width: 1.5),
+                      minimumSize: const Size(double.infinity, AppSizes.buttonHeight),
                     ),
                     onPressed: () => context.push('/registro'),
-                    child: const Text('Inscribe a tu hijo'),
+                    child: const Text('Inscribe a tu hijo', textAlign: TextAlign.center),
                   ),
                 ],
               ),

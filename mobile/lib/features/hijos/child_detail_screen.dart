@@ -2,9 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/labels.dart';
-import '../../core/theme.dart';
 import '../../data/models/player.dart';
-import '../../shared/widgets.dart';
+import '../../ui/components.dart';
+import '../../ui/responsive.dart';
+import '../../ui/tokens.dart';
 import 'child_tabs.dart';
 import 'children_providers.dart';
 import 'player_avatar.dart';
@@ -22,13 +23,9 @@ class ChildDetailScreen extends ConsumerWidget {
       length: 4,
       child: Scaffold(
         appBar: AppBar(
-          title: Text(detail.valueOrNull?.player.firstNames ?? 'Deportista'),
+          title: Text(detail.valueOrNull?.player.firstNames ?? 'Deportista', maxLines: 1, overflow: TextOverflow.ellipsis),
           bottom: const TabBar(
             isScrollable: true,
-            tabAlignment: TabAlignment.start,
-            labelColor: Colors.white,
-            unselectedLabelColor: Color(0xFFD9D6CF),
-            indicatorColor: ClubColors.gold,
             tabs: [
               Tab(text: 'Ficha y horario'),
               Tab(text: 'Asistencia'),
@@ -38,26 +35,15 @@ class ChildDetailScreen extends ConsumerWidget {
           ),
         ),
         body: detail.when(
-          loading: () => const Center(child: CircularProgressIndicator(color: ClubColors.red)),
-          error: (error, _) => ErrorView(
-            message: error.toString(),
-            onRetry: () => ref.invalidate(childDetailProvider(playerId)),
+          loading: () => const PageList(children: [SkeletonList(items: 2)]),
+          error: (error, _) => PageList(
+            children: [ErrorState(message: error.toString(), onRetry: () => ref.invalidate(childDetailProvider(playerId)))],
           ),
           data: (data) => TabBarView(
             children: [
               RefreshIndicator(
-                color: ClubColors.red,
                 onRefresh: () => ref.refresh(childDetailProvider(playerId).future),
-                child: ListView(
-                  padding: const EdgeInsets.all(16),
-                  children: [
-                    _Header(player: data.player),
-                    const SizedBox(height: 16),
-                    _ScheduleCard(detail: data),
-                    const SizedBox(height: 16),
-                    _DataCard(detail: data),
-                  ],
-                ),
+                child: PageList(maxWidth: AppSizes.wideContentWidth, children: [ProfileTab(detail: data)]),
               ),
               AttendanceTab(playerId: playerId),
               PaymentsTab(player: data.player),
@@ -70,6 +56,39 @@ class ChildDetailScreen extends ConsumerWidget {
   }
 }
 
+/// First tab: header, schedule of the child's shift and data. Side by side on big tablets.
+class ProfileTab extends StatelessWidget {
+  const ProfileTab({super.key, required this.detail});
+
+  final PlayerDetail detail;
+
+  @override
+  Widget build(BuildContext context) {
+    final header = _Header(player: detail.player);
+    final schedule = _ScheduleCard(detail: detail);
+    final data = _DataCard(detail: detail);
+    if (WindowSize.of(context).isExpanded) {
+      return Column(
+        children: [
+          header,
+          const SizedBox(height: AppSpace.lg),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(child: schedule),
+              const SizedBox(width: AppSpace.lg),
+              Expanded(child: data),
+            ],
+          ),
+        ],
+      );
+    }
+    return Column(
+      children: [header, const SizedBox(height: AppSpace.lg), schedule, const SizedBox(height: AppSpace.lg), data],
+    );
+  }
+}
+
 class _Header extends StatelessWidget {
   const _Header({required this.player});
 
@@ -77,32 +96,24 @@ class _Header extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Row(
-          children: [
-            PlayerAvatar(player: player, size: 84),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(player.fullName, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
-                  const SizedBox(height: 6),
-                  StatusPill(text: Labels.enrollment(player.enrollmentStatus), tone: enrollmentTone(player.enrollmentStatus)),
-                  const SizedBox(height: 8),
-                  Text(player.category?.name ?? 'Categoría por asignar',
-                      style: const TextStyle(fontWeight: FontWeight.w600)),
-                  Text(
-                    'Dorsal ${player.jerseyNumber ?? '–'} · ${Labels.position(player.position)}',
-                    style: const TextStyle(color: ClubColors.gray),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
+    final text = Theme.of(context).textTheme;
+    final small = WindowSize.of(context) == WindowSize.small;
+    final avatar = PlayerAvatar(player: player, size: small ? AppSizes.avatar : AppSizes.avatarLarge);
+    final info = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(player.fullName, style: text.headlineSmall, maxLines: 3, overflow: TextOverflow.ellipsis),
+        const SizedBox(height: AppSpace.xs),
+        StatusBadge.enrollment(player.enrollmentStatus, Labels.enrollment(player.enrollmentStatus)),
+        const SizedBox(height: AppSpace.sm),
+        Text(player.category?.name ?? 'Categoría por asignar', style: text.titleSmall),
+        Text('Dorsal ${player.jerseyNumber ?? '–'} · ${Labels.position(player.position)}', style: text.bodySmall),
+      ],
+    );
+    return AppCard(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [avatar, const SizedBox(width: AppSpace.lg), Expanded(child: info)],
       ),
     );
   }
@@ -116,48 +127,58 @@ class _ScheduleCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final player = detail.player;
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text('HORARIO Y SEDE', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
-            const SizedBox(height: 10),
-            if (detail.schedule.isEmpty)
-              const Text('El horario aparecerá cuando se asigne la categoría.',
-                  style: TextStyle(color: ClubColors.gray)),
-            for (final slot in detail.schedule)
-              Container(
-                margin: const EdgeInsets.only(bottom: 8),
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(color: ClubColors.background, borderRadius: BorderRadius.circular(10)),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                            child: Text(slot.weekdayName, style: const TextStyle(fontWeight: FontWeight.w700))),
-                        Text(
-                          '${Formats.time(slot.startTime)} – ${Formats.time(slot.endTime)}',
-                          style: const TextStyle(color: ClubColors.red, fontWeight: FontWeight.w800),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 2),
-                    Text('📍 ${slot.venueName}', style: const TextStyle(color: ClubColors.gray, fontSize: 13)),
-                  ],
-                ),
+    final text = Theme.of(context).textTheme;
+    final scheme = Theme.of(context).colorScheme;
+    return AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const SectionTitle('Horario y sede'),
+          if (detail.schedule.isEmpty)
+            Text('El horario aparecerá cuando se asigne la categoría.', style: text.bodySmall),
+          for (final slot in detail.schedule)
+            Container(
+              margin: const EdgeInsets.only(bottom: AppSpace.sm),
+              padding: const EdgeInsets.all(AppSpace.md),
+              decoration: BoxDecoration(
+                color: scheme.surfaceContainerLow,
+                borderRadius: BorderRadius.circular(AppRadius.sm),
               ),
-            if (detail.schedule.isNotEmpty)
-              Text(
-                'Entrena en ${Labels.trainingShift(player.trainingShift).toLowerCase()} '
-                '(colegio en la ${Labels.schoolShift(player.schoolShift).toLowerCase()}).',
-                style: const TextStyle(color: ClubColors.gray, fontSize: 13),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // Day and hours wrap to two lines on narrow screens or big text instead of overflowing
+                  Wrap(
+                    spacing: AppSpace.md,
+                    runSpacing: AppSpace.xxs,
+                    alignment: WrapAlignment.spaceBetween,
+                    children: [
+                      Text(slot.weekdayName, style: text.titleSmall),
+                      Text(
+                        '${Formats.time(slot.startTime)} – ${Formats.time(slot.endTime)}',
+                        style: text.titleSmall?.copyWith(color: scheme.primary),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpace.xxs),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(Icons.place_outlined, size: AppSpace.lg, color: scheme.onSurfaceVariant),
+                      const SizedBox(width: AppSpace.xs),
+                      Expanded(child: Text(slot.venueName, style: text.bodySmall)),
+                    ],
+                  ),
+                ],
               ),
-          ],
-        ),
+            ),
+          if (detail.schedule.isNotEmpty)
+            Text(
+              'Entrena en ${Labels.trainingShift(player.trainingShift).toLowerCase()} '
+              '(colegio en la ${Labels.schoolShift(player.schoolShift).toLowerCase()}).',
+              style: text.bodySmall,
+            ),
+        ],
       ),
     );
   }
@@ -172,25 +193,21 @@ class _DataCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final player = detail.player;
     final health = detail.health;
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text('DATOS DEL DEPORTISTA', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
-            const SizedBox(height: 6),
-            InfoRow(label: 'Documento', value: '${player.documentType} ${player.documentNumber}'),
-            InfoRow(label: 'Nacimiento', value: '${Formats.date(player.birthDate)} (${player.age} años)'),
-            InfoRow(label: 'Colegio', value: player.schoolName),
-            InfoRow(label: 'EPS / RH', value: '${health.eps} · ${health.bloodType ?? '—'}'),
-            InfoRow(label: 'Alergias', value: health.allergies ?? 'Ninguna registrada'),
-            InfoRow(
-              label: 'Contacto de emergencia',
-              value: '${health.emergencyName} · ${Formats.phone(health.emergencyPhone)}',
-            ),
-          ],
-        ),
+    return AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const SectionTitle('Datos del deportista'),
+          InfoRow(label: 'Documento', value: '${player.documentType} ${player.documentNumber}'),
+          InfoRow(label: 'Nacimiento', value: '${Formats.date(player.birthDate)} (${player.age} años)'),
+          InfoRow(label: 'Colegio', value: player.schoolName),
+          InfoRow(label: 'EPS / RH', value: '${health.eps} · ${health.bloodType ?? '—'}'),
+          InfoRow(label: 'Alergias', value: health.allergies ?? 'Ninguna registrada'),
+          InfoRow(
+            label: 'Contacto de emergencia',
+            value: '${health.emergencyName} · ${Formats.phone(health.emergencyPhone)}',
+          ),
+        ],
       ),
     );
   }
