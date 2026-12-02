@@ -165,14 +165,15 @@ jobs:
           cat "atletico-sucre-$TAG.apk.sha256"
 
       - name: Mostrar el certificado con el que se firmó
-        # With minSdk 24 the APK uses signature scheme v2/v3 (keytool -printcert only reads old JAR signatures)
+        # Informative only (never blocks the release). With minSdk 24 the APK uses signature scheme v2/v3.
+        continue-on-error: true
         run: |
+          set +e
           APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner 2>/dev/null | sort -V | tail -1)
-          if [ -n "$APKSIGNER" ]; then
-            "$APKSIGNER" verify --print-certs "../dist/atletico-sucre-$TAG.apk" | grep -E "Signer #1 certificate (DN|SHA-256)"
-          else
-            echo "apksigner no está disponible en esta máquina; se omite la verificación."
-          fi
+          if [ -z "$APKSIGNER" ]; then echo "apksigner no está disponible; se omite."; exit 0; fi
+          out=$("$APKSIGNER" verify --verbose --print-certs ../dist/*.apk 2>&1)
+          echo "$out" | grep -E "Verified using|certificate SHA-256" || echo "$out" | head -20
+          exit 0
 
       - name: Borrar el keystore de la máquina
         if: always()
