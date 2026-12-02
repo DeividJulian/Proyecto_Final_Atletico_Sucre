@@ -121,7 +121,10 @@ ThemeData buildTheme() {
     shadow: Colors.black,
     scrim: Colors.black,
   );
-  final text = _textTheme(scheme.onSurface, scheme.onSurfaceVariant);
+  // Base Material typography (Roboto) merged with the club styles, so every style has a font family
+  final text = Typography.material2021(platform: TargetPlatform.android)
+      .black
+      .merge(_textTheme(scheme.onSurface, scheme.onSurfaceVariant));
   final pill = RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.pill));
   final field = OutlineInputBorder(
     borderRadius: BorderRadius.circular(AppRadius.sm),

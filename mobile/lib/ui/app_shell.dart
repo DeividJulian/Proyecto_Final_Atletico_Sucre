@@ -40,7 +40,9 @@ class AppShell extends StatelessWidget {
     return Scaffold(
       body: Row(
         children: [
-          SafeArea(
+          ColoredBox(
+            color: Theme.of(context).navigationRailTheme.backgroundColor ?? Theme.of(context).colorScheme.surface,
+            child: SafeArea(
             right: false,
             child: NavigationRail(
               selectedIndex: shell.currentIndex,
@@ -57,6 +59,7 @@ class AppShell extends StatelessWidget {
                     label: Text(d.label),
                   ),
               ],
+            ),
             ),
           ),
           const VerticalDivider(width: 1, thickness: 1),

@@ -69,6 +69,7 @@ class ProfileTab extends StatelessWidget {
     final data = _DataCard(detail: detail);
     if (WindowSize.of(context).isExpanded) {
       return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           header,
           const SizedBox(height: AppSpace.lg),
@@ -84,6 +85,7 @@ class ProfileTab extends StatelessWidget {
       );
     }
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [header, const SizedBox(height: AppSpace.lg), schedule, const SizedBox(height: AppSpace.lg), data],
     );
   }
@@ -102,7 +104,7 @@ class _Header extends StatelessWidget {
     final info = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(player.fullName, style: text.headlineSmall, maxLines: 3, overflow: TextOverflow.ellipsis),
+        Text(player.fullName, style: text.headlineSmall, maxLines: 4, overflow: TextOverflow.ellipsis),
         const SizedBox(height: AppSpace.xs),
         StatusBadge.enrollment(player.enrollmentStatus, Labels.enrollment(player.enrollmentStatus)),
         const SizedBox(height: AppSpace.sm),
@@ -111,9 +113,21 @@ class _Header extends StatelessWidget {
       ],
     );
     return AppCard(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [avatar, const SizedBox(width: AppSpace.lg), Expanded(child: info)],
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          // Narrow card or big text: the photo goes above, so the name keeps the whole width
+          final stacked = constraints.maxWidth < 360 || MediaQuery.textScalerOf(context).scale(16) > 20;
+          if (stacked) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [avatar, const SizedBox(height: AppSpace.md), info],
+            );
+          }
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [avatar, const SizedBox(width: AppSpace.lg), Expanded(child: info)],
+          );
+        },
       ),
     );
   }

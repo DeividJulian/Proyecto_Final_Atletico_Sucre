@@ -96,7 +96,7 @@ void main() {
     'pagos_hijo': (
       location: '/hijos/1',
       signedIn: true,
-      then: (tester) async => tester.tap(find.text('Pagos')),
+      then: (tester) async => DefaultTabController.of(tester.element(find.byType(TabBarView))).animateTo(2),
     ),
     'avisos': (location: '/avisos', signedIn: true, then: null),
   };

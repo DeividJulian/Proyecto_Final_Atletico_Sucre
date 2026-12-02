@@ -74,7 +74,11 @@ class PageList extends StatelessWidget {
       children: [
         for (final child in children)
           Center(
-            child: ConstrainedBox(constraints: BoxConstraints(maxWidth: maxWidth), child: child),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: maxWidth),
+              // Full width of the column: short texts stay left aligned and cards stretch
+              child: SizedBox(width: double.infinity, child: child),
+            ),
           ),
       ],
     );
