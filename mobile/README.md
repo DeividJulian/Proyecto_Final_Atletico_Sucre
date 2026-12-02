@@ -106,7 +106,7 @@ En el repositorio: **Settings → Secrets and variables → Actions → New repo
 |---|---|
 | `ANDROID_KEYSTORE_BASE64` | el contenido de `atletico-sucre.b64`. Cópialo con `type atletico-sucre.b64 \| clip` y pégalo |
 | `ANDROID_KEYSTORE_PASSWORD` | la contraseña del paso 2 |
-| `ANDROID_KEY_ALIAS` | `atletico-sucre` |
+| `ANDROID_KEY_ALIAS` | `atletico` (el alias del keystore) |
 | `ANDROID_KEY_PASSWORD` | la misma contraseña del paso 2 |
 
 Después borra el archivo de texto:
