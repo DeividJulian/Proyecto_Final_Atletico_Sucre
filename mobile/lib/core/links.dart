@@ -18,6 +18,16 @@ class Links {
 
   static Uri web(String path) => Uri.parse('${AppConfig.webUrl}$path');
 
+  /// wa.me without a number: WhatsApp asks which chat or group (e.g. the category group).
+  static Uri share(String text) => Uri.parse('https://wa.me/?text=${Uri.encodeComponent(text)}');
+
+  /// Phone call to a Colombian number (emergency contact, guardian).
+  static Uri call(String number) {
+    var digits = number.replaceAll(RegExp(r'\D'), '');
+    if (digits.length == 10) digits = '57$digits';
+    return Uri(scheme: 'tel', path: '+$digits');
+  }
+
   /// Opens WhatsApp or the browser. Returns false if nothing could open it.
   static Future<bool> open(Uri uri) => launchUrl(uri, mode: LaunchMode.externalApplication);
 }

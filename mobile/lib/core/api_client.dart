@@ -46,6 +46,8 @@ class ApiClient {
 
   Future<dynamic> put(String path, Object? body) => _send('PUT', path, body: body);
 
+  Future<dynamic> delete(String path) => _send('DELETE', path);
+
   /// Downloads a file that needs the session (player photo, receipt). Null when it does not exist.
   Future<Uint8List?> getBytes(String path) async {
     final response = await _guard(() async => _http.get(_uri(path), headers: await _headers(auth: true)));
@@ -78,6 +80,8 @@ class ApiClient {
           return _http.post(uri, headers: headers, body: encoded);
         case 'PUT':
           return _http.put(uri, headers: headers, body: encoded);
+        case 'DELETE':
+          return _http.delete(uri, headers: headers);
         default:
           return _http.get(uri, headers: headers);
       }

@@ -9,6 +9,9 @@ import 'package:atletico_sucre/data/models/tracking.dart';
 import 'package:atletico_sucre/data/models/registration.dart';
 import 'package:atletico_sucre/data/repositories/auth_repository.dart';
 import 'package:atletico_sucre/data/repositories/public_repository.dart';
+import 'package:atletico_sucre/data/models/staff.dart';
+import 'package:atletico_sucre/data/repositories/coach_repository.dart';
+import 'package:atletico_sucre/features/profesor/coach_providers.dart';
 import 'package:atletico_sucre/features/auth/auth_controller.dart';
 import 'package:atletico_sucre/features/hijos/children_providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -36,6 +39,7 @@ final players = [
 
 final detail = PlayerDetail.fromJson({
   ..._player(1, 'Mateo Alejandro', 'Rosero Benavides', 'approved'),
+  'guardian': {'id': 1, 'full_name': 'María Fernanda Rosero', 'phone': '3000000001', 'relationship_to_player': 'mother'},
   'health': {
     'eps': 'Nueva EPS', 'blood_type': 'O+', 'allergies': 'Ninguna', 'medical_notes': null,
     'emergency_contact_name': 'Laura Benavides', 'emergency_contact_phone': '3001112233',
@@ -114,6 +118,51 @@ final guardian = GuardianData(
   address: 'Calle 15 # 7-30', neighborhood: 'Centro', relationship: 'mother',
 );
 
+const coachUser = SessionUser(
+  id: 3, phone: '+573000000010', role: 'coach', isAdmin: false, mustChangePassword: false,
+  displayName: 'Jerson Andrés Burbano',
+);
+
+final coachCategories = [
+  const CategoryItem(id: 4, name: 'Categoría 2014-2015', yearFrom: 2014, yearTo: 2015),
+  const CategoryItem(id: 5, name: 'Categoría 2016-2017', yearFrom: 2016, yearTo: 2017),
+];
+
+final coachSessions = [
+  ScheduleItem.fromJson({'session_id': 1, 'category_name': 'Categoría 2014-2015', 'weekday': 2, 'weekday_name': 'Martes',
+      'start_time': '14:30:00', 'end_time': '17:30:00', 'venue_name': 'Cancha Grupo Cabal', 'shift': 'afternoon'}),
+  ScheduleItem.fromJson({'session_id': 2, 'category_name': 'Categoría 2016-2017', 'weekday': 2, 'weekday_name': 'Martes',
+      'start_time': '14:30:00', 'end_time': '17:30:00', 'venue_name': 'Colegio Champagnat', 'shift': 'afternoon'}),
+];
+
+AttendanceSheet attendanceSheet() => AttendanceSheet.fromJson({
+      'session_id': 1, 'session_date': '2026-12-01', 'category_name': 'Categoría 2014-2015',
+      'rows': [
+        {'player_id': 1, 'player_name': 'Mateo Alejandro Rosero Benavides', 'jersey_number': 10, 'status': 'present'},
+        {'player_id': 2, 'player_name': 'Samuel David Ortiz', 'jersey_number': 7, 'status': null},
+        {'player_id': 3, 'player_name': 'Juan Pablo Chamorro', 'jersey_number': null, 'status': 'late'},
+      ],
+    });
+
+final coachAnnouncements = [
+  AnnouncementItem.fromJson({'id': 1, 'category_id': 4, 'category_name': 'Categoría 2014-2015',
+      'title': 'Cambio de horario', 'body': 'El jueves entrenamos de 3:00 a 6:00 p. m.',
+      'created_at': '2026-11-27T10:00:00Z', 'expires_at': null}),
+];
+
+/// Coach API in memory; remembers the last attendance saved.
+class FakeCoachRepository extends CoachRepository {
+  FakeCoachRepository() : super(ApiClient(MemoryTokenStorage(), baseUrl: 'https://api.test'));
+
+  AttendanceSheet? saved;
+
+  @override
+  Future<AttendanceSheet> sheet(int sessionId, DateTime day) async => attendanceSheet();
+
+  @override
+  Future<AttendanceSheet> saveSheet(AttendanceSheet sheet) async => saved = sheet;
+}
+
 class FakeAuthController extends AuthController {
   FakeAuthController(this.user);
 
@@ -146,4 +195,12 @@ List<Override> overrides({SessionUser? user = parentUser}) => [
       clubProvider.overrideWith((ref) async => club),
       guardianProvider.overrideWith((ref) async => guardian),
       publicRepositoryProvider.overrideWithValue(FakePublicRepository()),
+      coachRepositoryProvider.overrideWithValue(FakeCoachRepository()),
+      coachCategoriesProvider.overrideWith((ref) async => coachCategories),
+      categoryPlayersProvider.overrideWith((ref, id) async => players),
+      coachPlayerProvider.overrideWith((ref, id) async => detail),
+      coachAccountProvider.overrideWith((ref, id) async => account),
+      coachNotesProvider.overrideWith((ref, id) async => <CoachNote>[]),
+      coachSessionsProvider.overrideWith((ref, day) async => coachSessions),
+      coachAnnouncementsProvider.overrideWith((ref) async => coachAnnouncements),
     ];

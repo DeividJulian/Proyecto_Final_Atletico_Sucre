@@ -9,6 +9,10 @@ import '../features/avisos/announcements_screen.dart';
 import '../features/cuenta/account_screens.dart';
 import '../features/hijos/child_detail_screen.dart';
 import '../features/hijos/children_screen.dart';
+import '../features/profesor/attendance_screen.dart';
+import '../features/profesor/categories_screen.dart';
+import '../features/profesor/coach_announcements_screen.dart';
+import '../features/profesor/coach_player_screen.dart';
 import '../features/registro/register_screen.dart';
 import '../ui/app_shell.dart';
 import '../ui/components.dart';
@@ -35,7 +39,9 @@ final routerProvider = Provider<GoRouter>((ref) {
       if (user == null) return _publicPaths.contains(path) ? null : '/login';
       // Logged in with a temporary password sent by WhatsApp: a new password comes first
       if (user.mustChangePassword) return path == '/cambiar-clave' ? null : '/cambiar-clave';
-      if (_publicPaths.contains(path) || path == '/inicio' || path == '/cambiar-clave') return '/hijos';
+      if (_publicPaths.contains(path) || path == '/inicio' || path == '/cambiar-clave') return user.homePath;
+      // Each role only opens its own panel (one login for everybody)
+      if (!user.areas.any((area) => path == area || path.startsWith('$area/'))) return user.homePath;
       return null;
     },
     routes: [
@@ -44,6 +50,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/registro', builder: (_, __) => const RegisterScreen()),
       GoRoute(path: '/recuperar-clave', builder: (_, __) => const RecoverPasswordScreen()),
       GoRoute(path: '/cambiar-clave', builder: (_, __) => const ChangePasswordScreen()),
+      _coachShell(),
       StatefulShellRoute.indexedStack(
         builder: (context, state, shell) => AppShell(
           shell: shell,
@@ -83,6 +90,43 @@ final routerProvider = Provider<GoRouter>((ref) {
     ],
   );
 });
+
+/// Coach panel: attendance, categories (players and their sheet), notices and account.
+StatefulShellRoute _coachShell() => StatefulShellRoute.indexedStack(
+      builder: (context, state, shell) => AppShell(
+        shell: shell,
+        destinations: const [
+          ShellDestination(label: 'Asistencia', icon: Icons.fact_check_outlined, selectedIcon: Icons.fact_check),
+          ShellDestination(label: 'Categorías', icon: Icons.groups_outlined, selectedIcon: Icons.groups),
+          ShellDestination(label: 'Avisos', icon: Icons.campaign_outlined, selectedIcon: Icons.campaign),
+          ShellDestination(label: 'Mi cuenta', icon: Icons.person_outline, selectedIcon: Icons.person),
+        ],
+      ),
+      branches: [
+        StatefulShellBranch(routes: [GoRoute(path: '/profesor', builder: (_, __) => const AttendanceScreen())]),
+        StatefulShellBranch(routes: [
+          GoRoute(
+            path: '/profesor/categorias',
+            builder: (_, __) => const CoachCategoriesScreen(),
+            routes: [
+              GoRoute(
+                path: ':id',
+                builder: (_, state) => CategoryPlayersScreen(
+                  categoryId: int.parse(state.pathParameters['id']!),
+                  title: state.uri.queryParameters['nombre'] ?? 'Deportistas',
+                ),
+              ),
+            ],
+          ),
+          GoRoute(
+            path: '/profesor/deportistas/:id',
+            builder: (_, state) => CoachPlayerScreen(playerId: int.parse(state.pathParameters['id']!)),
+          ),
+        ]),
+        StatefulShellBranch(routes: [GoRoute(path: '/profesor/avisos', builder: (_, __) => const CoachAnnouncementsScreen())]),
+        StatefulShellBranch(routes: [GoRoute(path: '/profesor/cuenta', builder: (_, __) => const AccountScreen())]),
+      ],
+    );
 
 class SplashScreen extends StatelessWidget {
   const SplashScreen({super.key});

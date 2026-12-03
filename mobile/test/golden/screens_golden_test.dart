@@ -7,6 +7,7 @@ import 'dart:io';
 
 import 'package:atletico_sucre/app.dart';
 import 'package:atletico_sucre/core/router.dart';
+import 'package:atletico_sucre/data/models/session_user.dart';
 import 'package:atletico_sucre/features/registro/register_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -52,6 +53,7 @@ Future<void> _pumpApp(
   required double scale,
   required String location,
   bool signedIn = true,
+  SessionUser user = parentUser,
   Future<void> Function(WidgetTester tester)? then,
 }) async {
   tester.view.physicalSize = size * pixelRatio;
@@ -63,7 +65,7 @@ Future<void> _pumpApp(
   addTearDown(tester.view.reset);
   addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
 
-  final container = ProviderContainer(overrides: overrides(user: signedIn ? parentUser : null));
+  final container = ProviderContainer(overrides: overrides(user: signedIn ? user : null));
   addTearDown(container.dispose);
   await tester.pumpWidget(UncontrolledProviderScope(container: container, child: const AtleticoSucreApp()));
   await tester.pumpAndSettle();
@@ -123,6 +125,31 @@ void main() {
     'mi_cuenta': (location: '/cuenta', signedIn: true, then: null),
     'mis_datos': (location: '/cuenta/datos', signedIn: true, then: null),
   };
+
+  // Coach panel (signed in as a coach)
+  final coachScreens = <String, ({String location, Future<void> Function(WidgetTester)? then})>{
+    'profesor_asistencia': (
+      location: '/profesor',
+      then: (tester) async {
+        await tester.tap(find.byType(ChoiceChip).first);
+        await tester.pumpAndSettle();
+      },
+    ),
+    'profesor_categorias': (location: '/profesor/categorias', then: null),
+    'profesor_deportista': (location: '/profesor/deportistas/1', then: null),
+    'profesor_avisos': (location: '/profesor/avisos', then: null),
+  };
+
+  for (final entry in coachScreens.entries) {
+    for (final size in sizes) {
+      for (final scale in scales) {
+        testWidgets('${entry.key} ${size.width.toInt()}x${size.height.toInt()} texto x$scale', (tester) async {
+          await _pumpApp(tester, size: size, scale: scale, location: entry.value.location, user: coachUser, then: entry.value.then);
+          await expectLater(find.byType(AtleticoSucreApp), matchesGoldenFile(_name(entry.key, size, scale)));
+        });
+      }
+    }
+  }
 
   for (final entry in screens.entries) {
     for (final size in sizes) {

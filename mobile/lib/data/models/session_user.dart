@@ -22,6 +22,12 @@ class SessionUser {
 
   bool get isParent => role == 'parent';
 
+  /// Panel of the role: parents, coaches and admins (a coach with admin permissions).
+  String get homePath => isParent ? '/hijos' : '/profesor';
+
+  /// Route prefixes this user may open.
+  List<String> get areas => isParent ? const ['/hijos', '/avisos', '/cuenta'] : const ['/profesor'];
+
   String get firstName => displayName.split(' ').first;
 
   SessionUser copyWith({bool? mustChangePassword}) => SessionUser(

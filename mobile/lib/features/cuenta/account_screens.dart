@@ -38,10 +38,15 @@ class AccountScreen extends ConsumerWidget {
             ),
           ),
           _gap,
-          SecondaryButton(label: 'Mis datos', icon: Icons.badge_outlined, onPressed: () => context.push('/cuenta/datos')),
-          const SizedBox(height: AppSpace.md),
-          SecondaryButton(label: 'Inscribir otro hijo', icon: Icons.person_add_alt, onPressed: () => context.push('/hijos/nuevo')),
-          const SizedBox(height: AppSpace.md),
+          if (user?.isParent ?? false) ...[
+            SecondaryButton(label: 'Mis datos', icon: Icons.badge_outlined, onPressed: () => context.push('/cuenta/datos')),
+            const SizedBox(height: AppSpace.md),
+            SecondaryButton(label: 'Inscribir otro hijo', icon: Icons.person_add_alt, onPressed: () => context.push('/hijos/nuevo')),
+            const SizedBox(height: AppSpace.md),
+          ] else ...[
+            Text(user?.isAdmin ?? false ? 'Administrador del club' : 'Profesor del club', style: text.bodySmall),
+            const SizedBox(height: AppSpace.md),
+          ],
           SecondaryButton(
             label: 'Cerrar sesión',
             icon: Icons.logout,

@@ -5,25 +5,18 @@ import '../../core/server_status.dart';
 import '../../data/models/session_user.dart';
 import '../../data/repositories/auth_repository.dart';
 
-const parentsOnlyMessage =
-    'Esta app es para padres de familia. Profesores y administradores ingresan desde la página web.';
-
 /// Session state: null = signed out. The router redirects according to it.
 class AuthController extends AsyncNotifier<SessionUser?> {
   @override
   Future<SessionUser?> build() async {
     final api = ref.read(apiClientProvider);
-    // An expired token on any call signs the parent out
+    // An expired token on any call signs the user out
     api.onUnauthorized = () {
       if (state.valueOrNull != null) _signOut();
     };
     try {
-      final user = await ref.read(authRepositoryProvider).restore();
-      if (user != null && !user.isParent) {
-        await ref.read(authRepositoryProvider).logout();
-        return null;
-      }
-      return user;
+      // Parents, coaches and admins: the router opens the panel of each role
+      return await ref.read(authRepositoryProvider).restore();
     } catch (_) {
       // No connection on start: show the login; the saved token stays for the next try
       return null;
@@ -33,10 +26,6 @@ class AuthController extends AsyncNotifier<SessionUser?> {
   Future<void> login(String phone, String password) async {
     await ref.read(serverStatusProvider.notifier).ensureAwake();
     final user = await ref.read(authRepositoryProvider).login(phone, password);
-    if (!user.isParent) {
-      await ref.read(authRepositoryProvider).logout();
-      throw ApiException(parentsOnlyMessage);
-    }
     state = AsyncData(user);
   }
 

@@ -89,6 +89,7 @@ class Player {
 
 class ScheduleItem {
   const ScheduleItem({
+    this.categoryName = '',
     required this.sessionId,
     required this.weekday,
     required this.weekdayName,
@@ -98,6 +99,7 @@ class ScheduleItem {
     required this.shift,
   });
 
+  final String categoryName;
   final int sessionId;
   final int weekday;
   final String weekdayName;
@@ -109,6 +111,7 @@ class ScheduleItem {
   final String shift;
 
   factory ScheduleItem.fromJson(Map<String, dynamic> json) => ScheduleItem(
+        categoryName: json['category_name'] as String? ?? '',
         sessionId: json['session_id'] as int,
         weekday: json['weekday'] as int,
         weekdayName: json['weekday_name'] as String,
@@ -146,15 +149,36 @@ class PlayerHealth {
       );
 }
 
+/// Guardian of a child, as the coach and the admin see it.
+class GuardianBrief {
+  const GuardianBrief({required this.fullName, required this.phone, required this.relationship, this.userId});
+
+  final String fullName;
+  final String phone;
+  final String relationship;
+
+  /// Only for the admin (temporary password).
+  final int? userId;
+
+  factory GuardianBrief.fromJson(Map<String, dynamic> json) => GuardianBrief(
+        fullName: json['full_name'] as String,
+        phone: json['phone'] as String,
+        relationship: json['relationship_to_player'] as String,
+        userId: json['user_id'] as int?,
+      );
+}
+
 class PlayerDetail {
-  const PlayerDetail({required this.player, required this.health, required this.schedule});
+  const PlayerDetail({required this.player, required this.health, required this.schedule, this.guardian});
 
   final Player player;
   final PlayerHealth health;
   final List<ScheduleItem> schedule;
+  final GuardianBrief? guardian;
 
   factory PlayerDetail.fromJson(Map<String, dynamic> json) => PlayerDetail(
         player: Player.fromJson(json),
+        guardian: json['guardian'] == null ? null : GuardianBrief.fromJson(json['guardian'] as Map<String, dynamic>),
         health: PlayerHealth.fromJson(json['health'] as Map<String, dynamic>),
         schedule: (json['schedule'] as List<dynamic>)
             .map((item) => ScheduleItem.fromJson(item as Map<String, dynamic>))
