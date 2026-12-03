@@ -7,10 +7,13 @@ import 'package:atletico_sucre/ui/theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/date_symbol_data_local.dart';
 
 import 'golden/fixtures.dart';
 
 void main() {
+  setUpAll(() => initializeDateFormatting('es'));
+
   test('one login: each role opens its own panel', () {
     expect(parentUser.homePath, '/hijos');
     expect(coachUser.homePath, '/profesor');
