@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../features/admin/admin_manage.dart';
+import '../features/admin/admin_screens.dart';
 import '../features/auth/account_screens.dart';
 import '../features/auth/auth_controller.dart';
 import '../features/auth/login_screen.dart';
@@ -51,6 +53,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/recuperar-clave', builder: (_, __) => const RecoverPasswordScreen()),
       GoRoute(path: '/cambiar-clave', builder: (_, __) => const ChangePasswordScreen()),
       _coachShell(),
+      _adminShell(),
       StatefulShellRoute.indexedStack(
         builder: (context, state, shell) => AppShell(
           shell: shell,
@@ -125,6 +128,43 @@ StatefulShellRoute _coachShell() => StatefulShellRoute.indexedStack(
         ]),
         StatefulShellBranch(routes: [GoRoute(path: '/profesor/avisos', builder: (_, __) => const CoachAnnouncementsScreen())]),
         StatefulShellBranch(routes: [GoRoute(path: '/profesor/cuenta', builder: (_, __) => const AccountScreen())]),
+      ],
+    );
+
+/// Admin panel (a coach with admin permissions): summary, enrollments, payments, reminders and "Más" with the rest.
+StatefulShellRoute _adminShell() => StatefulShellRoute.indexedStack(
+      builder: (context, state, shell) => AppShell(
+        shell: shell,
+        destinations: const [
+          ShellDestination(label: 'Resumen', icon: Icons.dashboard_outlined, selectedIcon: Icons.dashboard),
+          ShellDestination(label: 'Inscripciones', icon: Icons.how_to_reg_outlined, selectedIcon: Icons.how_to_reg),
+          ShellDestination(label: 'Pagos', icon: Icons.payments_outlined, selectedIcon: Icons.payments),
+          ShellDestination(label: 'Recordatorios', icon: Icons.notifications_outlined, selectedIcon: Icons.notifications),
+          ShellDestination(label: 'Más', icon: Icons.menu, selectedIcon: Icons.menu_open),
+        ],
+      ),
+      branches: [
+        StatefulShellBranch(routes: [GoRoute(path: '/admin', builder: (_, __) => const AdminDashboardScreen())]),
+        StatefulShellBranch(routes: [GoRoute(path: '/admin/inscripciones', builder: (_, __) => const EnrollmentsScreen())]),
+        StatefulShellBranch(routes: [GoRoute(path: '/admin/pagos', builder: (_, __) => const AdminPaymentsScreen())]),
+        StatefulShellBranch(routes: [GoRoute(path: '/admin/recordatorios', builder: (_, __) => const RemindersScreen())]),
+        StatefulShellBranch(routes: [
+          GoRoute(
+            path: '/admin/mas',
+            builder: (_, __) => const AdminMoreScreen(),
+            routes: [
+              GoRoute(path: 'deportistas', builder: (_, __) => const AdminPlayersScreen()),
+              GoRoute(path: 'riesgo', builder: (_, __) => const RiskScreen()),
+              GoRoute(path: 'profesores', builder: (_, __) => const AdminCoachesScreen()),
+              GoRoute(path: 'catalogo', builder: (_, __) => const CatalogScreen()),
+              GoRoute(path: 'noticias', builder: (_, __) => const NewsScreen()),
+              GoRoute(path: 'avisos', builder: (_, __) => const CoachAnnouncementsScreen(allowGeneral: true)),
+              GoRoute(path: 'ajustes', builder: (_, __) => const AdminSettingsScreen()),
+              GoRoute(path: 'asistencia', builder: (_, __) => const AttendanceScreen()),
+              GoRoute(path: 'cuenta', builder: (_, __) => const AccountScreen()),
+            ],
+          ),
+        ]),
       ],
     );
 

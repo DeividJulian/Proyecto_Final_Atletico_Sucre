@@ -11,6 +11,8 @@ import 'package:atletico_sucre/data/repositories/auth_repository.dart';
 import 'package:atletico_sucre/data/repositories/public_repository.dart';
 import 'package:atletico_sucre/data/models/staff.dart';
 import 'package:atletico_sucre/data/repositories/coach_repository.dart';
+import 'package:atletico_sucre/data/repositories/admin_repository.dart';
+import 'package:atletico_sucre/features/admin/admin_screens.dart';
 import 'package:atletico_sucre/features/profesor/coach_providers.dart';
 import 'package:atletico_sucre/features/auth/auth_controller.dart';
 import 'package:atletico_sucre/features/hijos/children_providers.dart';
@@ -203,4 +205,141 @@ List<Override> overrides({SessionUser? user = parentUser}) => [
       coachNotesProvider.overrideWith((ref, id) async => <CoachNote>[]),
       coachSessionsProvider.overrideWith((ref, day) async => coachSessions),
       coachAnnouncementsProvider.overrideWith((ref) async => coachAnnouncements),
+      adminRepositoryProvider.overrideWithValue(FakeAdminRepository()),
+      adminStatsProvider.overrideWith((ref) async => adminStats),
+      adminEnrollmentsProvider.overrideWith((ref, status) async => [players[1]]),
+      adminRemindersProvider.overrideWith((ref) async => adminReminders),
+      adminRiskProvider.overrideWith((ref) async => adminRisk),
     ];
+
+
+// ---------------------------------------------------------------- admin panel
+
+const adminUser = SessionUser(
+  id: 1, phone: '+573000000020', role: 'coach', isAdmin: true, mustChangePassword: false,
+  displayName: 'Carlos Andrés Alvarado',
+);
+
+final Map<String, dynamic> adminStats = {
+  'players_pending': 3, 'payments_to_verify': 2, 'players_approved': 148, 'players_overdue': 12,
+  'revenue_this_month': 4875000, 'attendance_rate_30_days': 86.4,
+  'by_category': [
+    {'category_id': 4, 'category_name': 'Categoría 2014-2015', 'players': 34},
+    {'category_id': 5, 'category_name': 'Categoría 2016-2017', 'players': 41},
+    {'category_id': 6, 'category_name': 'Femenina 2012-2015', 'players': 18},
+  ],
+};
+
+final List<Map<String, dynamic>> adminReminders = [
+  {'key': 'overdue-1-2026-11', 'kind': 'overdue', 'guardian_name': 'María Fernanda Rosero', 'guardian_phone': '+573000000001',
+   'player_name': 'Mateo Alejandro Rosero', 'period_label': 'Noviembre 2026', 'amount': 65000, 'detail': '2 meses vencidos',
+   'sent_today': false, 'whatsapp_url': 'https://wa.me/573000000001'},
+  {'key': 'upcoming-2-2026-12', 'kind': 'upcoming', 'guardian_name': 'Jorge Iván Cabrera', 'guardian_phone': '+573000000002',
+   'player_name': 'Samuel Cabrera', 'period_label': 'Diciembre 2026', 'amount': 65000, 'detail': 'vence el 5 de diciembre',
+   'sent_today': true, 'whatsapp_url': 'https://wa.me/573000000002'},
+];
+
+final Map<String, dynamic> adminRisk = {
+  'model': {'note': 'Modelo entrenado con datos sintéticos: úsalo como orientación, no como verdad.'},
+  'counts': {'high': 1, 'medium': 1, 'low': 146},
+  'players': [
+    {'player_id': 1, 'player_name': 'Mateo Alejandro Rosero', 'category_name': 'Categoría 2014-2015',
+     'guardian_name': 'María Fernanda Rosero', 'probability': 0.81, 'level': 'high',
+     'factors': [{'detail': 'Asistió al 40 % de los entrenamientos del último mes'}, {'detail': '2 mensualidades vencidas'}],
+     'whatsapp_url': 'https://wa.me/573000000001'},
+    {'player_id': 3, 'player_name': 'Samuel Cabrera', 'category_name': 'Categoría 2016-2017',
+     'guardian_name': 'Jorge Iván Cabrera', 'probability': 0.46, 'level': 'medium',
+     'factors': [{'detail': 'Lleva menos de 3 meses en el club'}], 'whatsapp_url': 'https://wa.me/573000000002'},
+  ],
+};
+
+final List<Map<String, dynamic>> adminPayments = [
+  {'id': 9, 'player_id': 1, 'concept': 'monthly', 'period_year': 2026, 'period_month': 11, 'amount': 65000, 'method': 'nequi',
+   'paid_on': '2026-11-03', 'reference_number': 'M123456', 'has_receipt': true, 'status': 'pending_verification',
+   'rejection_reason': null, 'notes': null, 'created_at': '2026-11-03T10:00:00Z', 'verified_at': null,
+   'player_name': 'Mateo Alejandro Rosero Benavides', 'guardian_name': 'María Fernanda Rosero', 'guardian_phone': '+573000000001'},
+  {'id': 10, 'player_id': 2, 'concept': 'enrollment', 'period_year': null, 'period_month': null, 'amount': 80000, 'method': 'nequi',
+   'paid_on': '2026-11-04', 'reference_number': null, 'has_receipt': true, 'status': 'pending_verification',
+   'rejection_reason': null, 'notes': null, 'created_at': '2026-11-04T10:00:00Z', 'verified_at': null,
+   'player_name': 'Sofía Valentina Rosero Benavides', 'guardian_name': 'María Fernanda Rosero', 'guardian_phone': '+573000000001'},
+];
+
+final List<Map<String, dynamic>> adminCoaches = [
+  {'id': 1, 'full_name': 'Norvey Alvarado Morales', 'role_title': 'Presidente', 'credentials': ['Licencia A FCF'], 'photo_url': null,
+   'photo_position': 'top', 'display_order': 0, 'is_public': true, 'has_account': true, 'user_id': 1, 'phone': '+573000000020',
+   'account_active': true},
+  {'id': 2, 'full_name': 'Andrés Felipe Narváez', 'role_title': 'Entrenador', 'credentials': [], 'photo_url': null,
+   'photo_position': 'top', 'display_order': 1, 'is_public': true, 'has_account': false, 'user_id': null, 'phone': null,
+   'account_active': null},
+];
+
+final Map<String, List<Map<String, dynamic>>> adminCatalogs = {
+  '/admin/categories': [
+    {'id': 4, 'name': 'Categoría 2014-2015', 'birth_year_from': 2014, 'birth_year_to': 2015, 'gender': 'mixed', 'coach_id': 2, 'is_active': true},
+    {'id': 5, 'name': 'Categoría 2016-2017', 'birth_year_from': 2016, 'birth_year_to': 2017, 'gender': 'mixed', 'coach_id': 2, 'is_active': true},
+  ],
+  '/admin/venues': [
+    {'id': 1, 'name': 'Cancha Grupo Cabal', 'description': 'Sede principal, gramado natural', 'address': 'Ipiales, Nariño',
+     'maps_url': null, 'is_main': true, 'is_active': true},
+  ],
+  '/admin/training-sessions': [
+    {'id': 1, 'category_id': 4, 'venue_id': 1, 'weekday': 2, 'start_time': '15:00:00', 'end_time': '17:00:00', 'shift': 'afternoon'},
+  ],
+  '/admin/news': [
+    {'id': 1, 'title': 'Campeones del torneo departamental', 'summary': 'La categoría 2014-2015 ganó la final.', 'body': 'Texto',
+     'cover_url': null, 'is_published': true},
+  ],
+};
+
+final Map<String, dynamic> adminSettings = {
+  'enrollment_fee': 80000, 'monthly_fee': 65000, 'due_day': 5, 'sibling_discount_percent': 10,
+  'nequi_number': '+573000000020', 'nequi_holder': 'Club Atlético Sucre', 'whatsapp': '573000000020',
+  'payment_instructions': 'Envía el comprobante por la app.', 'uniform_store': 'Liga Mundial, Calle 24 # 6-91',
+  'data_policy_version': '1.0', 'data_policy_text': 'Autorizo el tratamiento de los datos personales de mi hijo.',
+  'template_upcoming': null, 'template_overdue': null, 'template_rejected_payment': null,
+  'template_enrollment_approved': null, 'template_enrollment_rejected': null,
+  'template_defaults': {'template_upcoming': 'Hola {acudiente}, la mensualidad de {nino} vence el {fecha_limite}.'},
+};
+
+final List<Map<String, dynamic>> adminReleases = [
+  {'id': 2, 'version': '1.0.1', 'build_number': 3, 'apk_url': 'https://github.com/club/app/releases/download/v1.0.1/app.apk',
+   'release_notes': null, 'min_android': '7.0', 'is_current': true, 'released_at': '2026-11-28T10:00:00Z'},
+  {'id': 1, 'version': '1.0.0', 'build_number': 1, 'apk_url': 'https://github.com/club/app/releases/download/v1.0.0/app.apk',
+   'release_notes': null, 'min_android': '7.0', 'is_current': false, 'released_at': '2026-11-20T10:00:00Z'},
+];
+
+/// Admin API in memory.
+class FakeAdminRepository extends AdminRepository {
+  FakeAdminRepository() : super(ApiClient(MemoryTokenStorage(), baseUrl: 'https://api.test'));
+
+  final saved = <String, Map<String, dynamic>>{};
+
+  @override
+  Future<List<Player>> players({String? text, int? categoryId, String? status}) async => samplePlayers;
+
+  @override
+  Future<PlayerDetail> player(int id) async => detail;
+
+  @override
+  Future<List<Map<String, dynamic>>> payments({String? status}) async => adminPayments;
+
+  @override
+  Future<List<Map<String, dynamic>>> coaches() async => adminCoaches;
+
+  @override
+  Future<List<Map<String, dynamic>>> list(String endpoint) async => adminCatalogs[endpoint] ?? const [];
+
+  @override
+  Future<void> save(String endpoint, int? id, Map<String, dynamic> data) async => saved[endpoint] = data;
+
+  @override
+  Future<List<CategoryItem>> categories() async => adminCatalogs['/admin/categories']!.map(CategoryItem.fromJson).toList();
+
+  @override
+  Future<Map<String, dynamic>> settings() async => Map.of(adminSettings);
+
+  @override
+  Future<List<Map<String, dynamic>>> releases() async => adminReleases;
+}
+
+List<Player> get samplePlayers => players;

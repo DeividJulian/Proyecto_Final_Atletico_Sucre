@@ -140,6 +140,31 @@ void main() {
     'profesor_avisos': (location: '/profesor/avisos', then: null),
   };
 
+  // Admin panel (a coach with admin permissions)
+  final adminScreens = <String, ({String location, Future<void> Function(WidgetTester)? then})>{
+    'admin_resumen': (location: '/admin', then: null),
+    'admin_inscripciones': (location: '/admin/inscripciones', then: null),
+    'admin_pagos': (location: '/admin/pagos', then: null),
+    'admin_recordatorios': (location: '/admin/recordatorios', then: null),
+    'admin_mas': (location: '/admin/mas', then: null),
+    'admin_deportistas': (location: '/admin/mas/deportistas', then: null),
+    'admin_riesgo': (location: '/admin/mas/riesgo', then: null),
+    'admin_profesores': (location: '/admin/mas/profesores', then: null),
+    'admin_catalogo': (location: '/admin/mas/catalogo', then: null),
+    'admin_ajustes': (location: '/admin/mas/ajustes', then: null),
+  };
+
+  for (final entry in adminScreens.entries) {
+    for (final size in sizes) {
+      for (final scale in scales) {
+        testWidgets('${entry.key} ${size.width.toInt()}x${size.height.toInt()} texto x$scale', (tester) async {
+          await _pumpApp(tester, size: size, scale: scale, location: entry.value.location, user: adminUser, then: entry.value.then);
+          await expectLater(find.byType(AtleticoSucreApp), matchesGoldenFile(_name(entry.key, size, scale)));
+        });
+      }
+    }
+  }
+
   for (final entry in coachScreens.entries) {
     for (final size in sizes) {
       for (final scale in scales) {

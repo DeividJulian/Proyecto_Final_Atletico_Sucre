@@ -23,10 +23,12 @@ class SessionUser {
   bool get isParent => role == 'parent';
 
   /// Panel of the role: parents, coaches and admins (a coach with admin permissions).
-  String get homePath => isParent ? '/hijos' : '/profesor';
+  String get homePath => isParent ? '/hijos' : (isAdmin ? '/admin' : '/profesor');
 
   /// Route prefixes this user may open.
-  List<String> get areas => isParent ? const ['/hijos', '/avisos', '/cuenta'] : const ['/profesor'];
+  List<String> get areas => isParent
+      ? const ['/hijos', '/avisos', '/cuenta']
+      : (isAdmin ? const ['/admin'] : const ['/profesor']);
 
   String get firstName => displayName.split(' ').first;
 
