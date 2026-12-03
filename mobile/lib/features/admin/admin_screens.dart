@@ -507,6 +507,7 @@ class AdminMoreScreen extends StatelessWidget {
     (icon: Icons.sports_outlined, label: 'Profesores', path: '/admin/mas/profesores'),
     (icon: Icons.category_outlined, label: 'Categorías, sedes y horarios', path: '/admin/mas/catalogo'),
     (icon: Icons.article_outlined, label: 'Noticias', path: '/admin/mas/noticias'),
+    (icon: Icons.add_a_photo_outlined, label: 'Galería: subir fotos', path: '/admin/mas/galeria'),
     (icon: Icons.campaign_outlined, label: 'Avisos', path: '/admin/mas/avisos'),
     (icon: Icons.settings_outlined, label: 'Ajustes y app', path: '/admin/mas/ajustes'),
     (icon: Icons.fact_check_outlined, label: 'Tomar asistencia', path: '/admin/mas/asistencia'),

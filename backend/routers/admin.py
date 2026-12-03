@@ -1,7 +1,7 @@
 """Admin panel (/admin): everything a coach can do plus the management of the club."""
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, File, Form, Query, UploadFile, status
 from fastapi.responses import Response
 from sqlalchemy.orm import Session
 
@@ -10,6 +10,7 @@ from dependencies import (
     get_account_service,
     get_coach_service,
     get_enrollment_service,
+    get_gallery_service,
     get_news_service,
     get_payment_service,
     get_release_service,
@@ -22,6 +23,7 @@ from enums import EnrollmentStatus, PaymentStatus
 from models import User
 from repositories import AppReleaseRepository, CoachRepository, GuardianRepository, NewsRepository, PlayerRepository
 from schemas import (
+    GalleryItemOut,
     AccountPhoneIn,
     ApproveIn,
     AppReleaseIn,
@@ -53,6 +55,7 @@ from security import require_admin
 from services.accounts import AccountService
 from services.content import CoachService, NewsService, ReleaseService, SettingsService, coach_out
 from services.enrollment import EnrollmentService
+from services.gallery import GalleryService
 from services.errors import NotFound
 from services.payments import PaymentService
 from services.reminders import ReminderService
@@ -310,3 +313,25 @@ def get_settings(service: Annotated[SettingsService, Depends(get_settings_servic
 @router.put("/settings", response_model=ClubSettingsOut, summary="Editar tarifas, Nequi, WhatsApp y política de datos")
 def update_settings(data: ClubSettingsIn, service: Annotated[SettingsService, Depends(get_settings_service)]):
     return service.update(data)
+
+
+# ---------- gallery photos from the app (ordering and editing stay on the website)
+
+Gallery = Annotated[GalleryService, Depends(get_gallery_service)]
+
+
+@router.post("/gallery/photo", response_model=GalleryItemOut, status_code=status.HTTP_201_CREATED,
+             summary="Subir una foto a la galería (JPG, PNG o WEBP; la app la comprime antes)")
+async def upload_gallery_photo(
+    service: Gallery,
+    photo: UploadFile = File(...),
+    title: str | None = Form(default=None, max_length=120),
+    caption: str | None = Form(default=None, max_length=300),
+    tag: str | None = Form(default=None, max_length=40),
+):
+    return await service.upload(photo, title, caption, tag)
+
+
+@router.get("/gallery/recent", response_model=list[GalleryItemOut], summary="Últimas fotos de la galería")
+def recent_gallery(service: Gallery, limit: int = Query(default=30, ge=1, le=100)):
+    return service.recent(limit)

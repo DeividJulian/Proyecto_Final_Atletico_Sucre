@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/api_client.dart';
+import '../../core/config.dart';
 import '../models/player.dart';
 import '../models/staff.dart';
 
@@ -94,6 +95,31 @@ class AdminRepository {
 
   Future<List<CategoryItem>> categories() async =>
       (await list('/admin/categories')).map(CategoryItem.fromJson).toList();
+
+  // ---------- gallery photos (ordering and editing stay on the website)
+
+  Future<List<Json>> recentGallery() async => (await _api.get('/admin/gallery/recent') as List<dynamic>).cast<Json>();
+
+  /// The photo is already reduced by MediaPicker (max 1600 px, JPEG quality 82) before it is sent.
+  Future<void> uploadGalleryPhoto(String filePath, {String? title, String? caption, String? tag}) => _api.multipart(
+        '/admin/gallery/photo',
+        {
+          if (title != null && title.trim().isNotEmpty) 'title': title.trim(),
+          if (caption != null && caption.trim().isNotEmpty) 'caption': caption.trim(),
+          if (tag != null && tag.trim().isNotEmpty) 'tag': tag.trim(),
+        },
+        fileField: 'photo',
+        filePath: filePath,
+      );
+
+  Future<void> removeGalleryItem(int id) => remove('/admin/gallery', id);
+
+  /// Where a gallery image is: uploaded from the app → the API; /img/... → the website; or a full URL.
+  String galleryImageUrl(String mediaUrl) {
+    if (mediaUrl.startsWith('http')) return mediaUrl;
+    if (mediaUrl.startsWith('/public/')) return '${_api.baseUrl}$mediaUrl';
+    return '${AppConfig.webUrl}$mediaUrl';
+  }
 
   // ---------- settings and app versions
 

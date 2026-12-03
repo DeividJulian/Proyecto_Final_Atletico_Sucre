@@ -15,6 +15,7 @@ from services.coaching import CoachingService
 from services.content import CoachService, NewsService, ReleaseService, SettingsService
 from services.enrollment import EnrollmentService
 from services.families import FamilyService
+from services.gallery import GalleryService
 from services.payments import PaymentService
 from services.reminders import ReminderService
 from services.risk import RiskService
@@ -84,3 +85,7 @@ def get_settings_service(db: Session = Depends(get_db)) -> SettingsService:
 
 def get_risk_service(db: Session = Depends(get_db), storage: FileStorage = Depends(storage_dep)) -> RiskService:
     return RiskService(db, storage)
+
+
+def get_gallery_service(db: Session = Depends(get_db), storage: FileStorage = Depends(storage_dep)) -> GalleryService:
+    return GalleryService(db, storage)

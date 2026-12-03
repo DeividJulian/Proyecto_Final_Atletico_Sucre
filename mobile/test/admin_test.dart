@@ -1,3 +1,4 @@
+import 'package:atletico_sucre/features/admin/admin_gallery.dart';
 import 'package:atletico_sucre/features/admin/admin_manage.dart';
 import 'package:atletico_sucre/features/admin/crud_screen.dart';
 import 'package:atletico_sucre/data/repositories/admin_repository.dart';
@@ -47,5 +48,34 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Escribe la hora así: 14:30'), findsOneWidget);
     expect(repository.saved, isEmpty);
+  });
+
+  test('gallery images: app uploads from the API, website files from the site, full URLs as they are', () {
+    final repository = FakeAdminRepository();
+    expect(repository.galleryImageUrl('/public/gallery/12/image'), 'https://api.test/public/gallery/12/image');
+    expect(repository.galleryImageUrl('/img/galeria/a.jpeg'), endsWith('vercel.app/img/galeria/a.jpeg'));
+    expect(repository.galleryImageUrl('https://x.test/a.jpg'), 'https://x.test/a.jpg');
+  });
+
+  testWidgets('gallery upload asks for the photo first, then sends title, description and tag', (tester) async {
+    final repository = FakeAdminRepository();
+    await tester.pumpWidget(ProviderScope(
+      overrides: [adminRepositoryProvider.overrideWithValue(repository)],
+      child: const MaterialApp(home: Scaffold(body: GalleryUploadSheet())),
+    ));
+    await tester.pumpAndSettle();
+    final state = tester.state<GalleryUploadSheetState>(find.byType(GalleryUploadSheet));
+
+    await state.save();
+    await tester.pump();
+    expect(find.text('Primero toma o elige la foto.'), findsOneWidget);
+    expect(repository.uploads, isEmpty);
+
+    await tester.enterText(find.widgetWithText(TextFormField, 'Descripción (opcional)'), 'Final del torneo');
+    state.photoPath = '/tmp/foto.jpg';
+    state.tag = 'torneos';
+    await state.save();
+    await tester.pump();
+    expect(repository.uploads.single, {'path': '/tmp/foto.jpg', 'title': '', 'caption': 'Final del torneo', 'tag': 'torneos'});
   });
 }

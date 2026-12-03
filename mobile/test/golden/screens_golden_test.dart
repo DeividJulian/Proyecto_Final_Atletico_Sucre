@@ -152,6 +152,7 @@ void main() {
     'admin_profesores': (location: '/admin/mas/profesores', then: null),
     'admin_catalogo': (location: '/admin/mas/catalogo', then: null),
     'admin_ajustes': (location: '/admin/mas/ajustes', then: null),
+    'admin_galeria': (location: '/admin/mas/galeria', then: null),
   };
 
   for (final entry in adminScreens.entries) {

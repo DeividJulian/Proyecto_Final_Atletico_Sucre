@@ -12,7 +12,9 @@ import 'package:atletico_sucre/data/repositories/public_repository.dart';
 import 'package:atletico_sucre/data/models/staff.dart';
 import 'package:atletico_sucre/data/repositories/coach_repository.dart';
 import 'package:atletico_sucre/data/repositories/admin_repository.dart';
+import 'package:atletico_sucre/features/admin/admin_gallery.dart';
 import 'package:atletico_sucre/features/admin/admin_screens.dart';
+import 'package:flutter/widgets.dart' show AssetImage;
 import 'package:atletico_sucre/features/profesor/coach_providers.dart';
 import 'package:atletico_sucre/features/auth/auth_controller.dart';
 import 'package:atletico_sucre/features/hijos/children_providers.dart';
@@ -210,6 +212,7 @@ List<Override> overrides({SessionUser? user = parentUser}) => [
       adminEnrollmentsProvider.overrideWith((ref, status) async => [players[1]]),
       adminRemindersProvider.overrideWith((ref) async => adminReminders),
       adminRiskProvider.overrideWith((ref) async => adminRisk),
+      galleryImageProvider.overrideWithValue((url) => const AssetImage('assets/escudo_256.webp')),
     ];
 
 
@@ -340,6 +343,22 @@ class FakeAdminRepository extends AdminRepository {
 
   @override
   Future<List<Map<String, dynamic>>> releases() async => adminReleases;
+
+  final uploads = <Map<String, String?>>[];
+
+  @override
+  Future<List<Map<String, dynamic>>> recentGallery() async => adminGallery;
+
+  @override
+  Future<void> uploadGalleryPhoto(String filePath, {String? title, String? caption, String? tag}) async =>
+      uploads.add({'path': filePath, 'title': title, 'caption': caption, 'tag': tag});
 }
+
+final List<Map<String, dynamic>> adminGallery = [
+  {'id': 12, 'title': 'Final del torneo', 'caption': 'La categoría 2014-2015 levantó la copa.', 'media_url': '/public/gallery/12/image',
+   'media_type': 'image', 'tag': 'torneos', 'display_order': -1},
+  {'id': 3, 'title': 'Equipo Femenino', 'caption': null, 'media_url': '/img/galeria/equipo-ninas.jpeg',
+   'media_type': 'image', 'tag': 'femenino', 'display_order': 10},
+];
 
 List<Player> get samplePlayers => players;

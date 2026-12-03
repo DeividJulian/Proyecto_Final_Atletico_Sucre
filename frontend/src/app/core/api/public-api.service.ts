@@ -1,8 +1,8 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable, catchError, of, throwError } from 'rxjs';
+import { Observable, catchError, map, of, throwError } from 'rxjs';
 
-import { API_URL } from '../config/api-url';
+import { API_URL, mediaUrl } from '../config/api-url';
 import { AppRelease, Category, Coach, GalleryItem, JerseyNumbers, News, PublicClub, ScheduleItem, Venue } from '../models/public';
 
 /** Read-only calls to the public endpoints of the API (no session needed). */
@@ -40,7 +40,9 @@ export class PublicApiService {
   }
 
   gallery(): Observable<GalleryItem[]> {
-    return this.http.get<GalleryItem[]>(`${API_URL}/public/gallery`);
+    return this.http
+      .get<GalleryItem[]>(`${API_URL}/public/gallery`)
+      .pipe(map((items) => items.map((item) => ({ ...item, media_url: mediaUrl(item.media_url) }))));
   }
 
   /** The current APK, or null while no version has been published (the API answers 404). */

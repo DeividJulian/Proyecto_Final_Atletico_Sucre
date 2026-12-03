@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../features/admin/admin_gallery.dart';
 import '../features/admin/admin_manage.dart';
 import '../features/admin/admin_screens.dart';
 import '../features/auth/account_screens.dart';
@@ -158,6 +159,7 @@ StatefulShellRoute _adminShell() => StatefulShellRoute.indexedStack(
               GoRoute(path: 'profesores', builder: (_, __) => const AdminCoachesScreen()),
               GoRoute(path: 'catalogo', builder: (_, __) => const CatalogScreen()),
               GoRoute(path: 'noticias', builder: (_, __) => const NewsScreen()),
+              GoRoute(path: 'galeria', builder: (_, __) => const AdminGalleryScreen()),
               GoRoute(path: 'avisos', builder: (_, __) => const CoachAnnouncementsScreen(allowGeneral: true)),
               GoRoute(path: 'ajustes', builder: (_, __) => const AdminSettingsScreen()),
               GoRoute(path: 'asistencia', builder: (_, __) => const AttendanceScreen()),

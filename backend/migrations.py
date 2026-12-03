@@ -24,6 +24,8 @@ NEW_COLUMNS: list[tuple[str, str, str]] = [
     ("club_settings", "template_rejected_payment", "TEXT"),
     ("club_settings", "template_enrollment_approved", "TEXT"),
     ("club_settings", "template_enrollment_rejected", "TEXT"),
+    # Gallery photos uploaded from the app
+    ("gallery_items", "storage_key", "VARCHAR(300)"),
 ]
 
 

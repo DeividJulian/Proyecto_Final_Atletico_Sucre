@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy.orm import Session
 
 from database import get_db
-from dependencies import get_settings_service
+from dependencies import get_gallery_service, get_settings_service
 from repositories import (
     AppReleaseRepository,
     CategoryRepository,
@@ -27,6 +27,7 @@ from schemas import (
     VenueOut,
 )
 from services.content import SettingsService, coach_out
+from services.gallery import GalleryService
 from services.category_strategy import get_category_strategy
 from services.errors import BadRequest, NotFound
 from services.jerseys import JerseyService
@@ -79,6 +80,11 @@ def news_item(slug: str, db: Session = Depends(get_db)):
 @router.get("/public/gallery", response_model=list[GalleryItemOut], summary="Galería")
 def gallery(db: Session = Depends(get_db)):
     return GalleryRepository(db).list()
+
+
+@router.get("/public/gallery/{item_id}/image", summary="Foto de la galería subida desde la app", response_description="La imagen")
+def gallery_image(item_id: int, service: GalleryService = Depends(get_gallery_service)):
+    return service.image_response(item_id)
 
 
 @router.get(

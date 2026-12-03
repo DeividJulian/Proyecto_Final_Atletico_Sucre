@@ -380,6 +380,8 @@ class GalleryItem(Base):
     media_type: Mapped[str] = mapped_column(String(10), default="image", nullable=False)
     tag: Mapped[str | None] = mapped_column(String(40))
     display_order: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    # Photos uploaded from the app live in the file store; media_url then points to /public/gallery/{id}/image
+    storage_key: Mapped[str | None] = mapped_column(String(300))
 
 
 class AppRelease(Base):

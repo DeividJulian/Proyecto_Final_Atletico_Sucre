@@ -3,6 +3,9 @@
 One function builds list / create / update / delete for any model + schema pair, so these catalogs share
 exactly the same behaviour and error messages.
 """
+from collections.abc import Callable
+from typing import Any
+
 from fastapi import APIRouter, Depends, status
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
@@ -21,7 +24,9 @@ def crud_router(
     schema_in: type[BaseModel],
     schema_out: type[BaseModel],
     label: str,
+    on_delete: Callable[[Any], None] | None = None,
 ) -> APIRouter:
+    """on_delete runs after the row is deleted (e.g. remove the gallery photo from the file store)."""
     router = APIRouter(prefix=prefix, tags=[tag], dependencies=[Depends(require_admin)])
 
     def _get(repo: SqlAlchemyRepository, entity_id: int):
@@ -50,7 +55,10 @@ def crud_router(
     @router.delete("/{entity_id}", status_code=status.HTTP_204_NO_CONTENT, summary=f"Eliminar ({tag})")
     def delete_item(entity_id: int, db: Session = Depends(get_db)):
         repo = repository(db)
-        repo.delete(_get(repo, entity_id))
+        entity = _get(repo, entity_id)
+        repo.delete(entity)
         db.commit()
+        if on_delete is not None:
+            on_delete(entity)
 
     return router
