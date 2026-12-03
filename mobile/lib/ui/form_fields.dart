@@ -40,7 +40,8 @@ class SelectField<T> extends StatelessWidget {
       validator: validator,
       builder: (field) => InputDecorator(
         decoration: InputDecoration(labelText: label, errorText: field.errorText, enabled: enabled),
-        isEmpty: field.value == null,
+        // With a hint inside the drop-down the label floats above it (they would overlap otherwise)
+        isEmpty: field.value == null && hint == null,
         child: DropdownButtonHideUnderline(
           child: DropdownButton<T>(
             isExpanded: true,
