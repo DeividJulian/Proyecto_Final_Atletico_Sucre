@@ -1,22 +1,30 @@
 # App móvil: Club Atlético Sucre (Flutter)
 
-App para **padres de familia**. Usa la misma API del backend (Render). Profesores y administradores trabajan en la web.
-**El APK se construye en GitHub Actions** (la nube), no en el PC.
+App para **padres de familia, profesores y administradores**, con **un solo login**: cada cuenta entra con su celular
+(WhatsApp) y contraseña, y la app abre el panel de su rol. Usa la misma API que la web (Render), así que las reglas
+nunca se separan. **El APK se construye, se prueba y se firma en GitHub Actions**: Flutter no se usa en el PC.
 
 ## Qué hace
 
-| Pantalla | Qué muestra |
-|---|---|
-| Ingresar | Celular (WhatsApp) + contraseña. "¿Olvidaste tu contraseña?" abre el WhatsApp del club |
-| Crear contraseña | Aparece sola si el club envió una **clave temporal** (`must_change_password`) |
-| Inscribe a tu hijo | Abre el formulario de 4 pasos de la **web** (ver la recomendación abajo) |
-| Mis hijos | Tarjetas con estado de la inscripción y categoría; botón de **Avisos** arriba |
-| Ficha del hijo | 4 pestañas: **Ficha y horario** (sede y horario de su jornada, datos de salud), **Asistencia** (porcentaje y registro), **Pagos** (estado, meses, pagos y **Enviar comprobante por WhatsApp**) y **Observaciones** del profesor |
-| Avisos | Avisos del club y de las categorías de sus hijos |
+**Para todos:** ingresar con el celular, "¿Olvidaste tu contraseña?" por WhatsApp, crear contraseña cuando el club envió
+una **clave temporal** y el aviso "Conectando con el servidor…" mientras Render despierta.
 
-**¿Por qué la inscripción abre la web?** El registro tiene 4 pasos, muchas validaciones y la autorización de la
-Ley 1581 con su versión. Tenerlo en un solo lugar (la web, ya probada) evita duplicar el formulario y que las reglas se
-separen. La familia se inscribe una sola vez; después usa la app todos los días.
+| Rol | Pestañas | Qué puede hacer |
+|---|---|---|
+| Padre | Mis hijos · Avisos · Mi cuenta | **Registro en 4 pasos** (acudiente, hijos con **selector de número de camiseta**, salud, autorización Ley 1581); ficha y horario de cada hijo, asistencia, pagos con **comprobante desde la cámara o la galería** o por WhatsApp, observaciones, foto del hijo, **inscribir otro hijo** y mis datos |
+| Profesor | Asistencia · Categorías · Avisos · Mi cuenta | Planilla por entrenamiento, deportistas por categoría, ficha con salud y **llamar al contacto de emergencia**, dorsal (1–100, libre en la categoría) y posición, si está al día, observaciones y avisos que se comparten por WhatsApp |
+| Admin | Inicio · Inscritos · Pagos · Cobros · Más | Resumen; aprobar o rechazar inscripciones y **avisar por WhatsApp**; verificar comprobantes y **registrar pagos recibidos** (Nequi por WhatsApp o efectivo); recordatorios de cobro por WhatsApp; en **Más**: deportistas, riesgo de deserción, profesores (cuenta y clave temporal por WhatsApp), categorías, sedes y horarios, noticias, **Galería: subir fotos**, avisos para todo el club, ajustes (tarifas, Nequi, plantillas de WhatsApp) y versiones de la app, tomar asistencia y mi cuenta |
+
+**Quedan solo en la web:** exportar CSV (es un archivo para Excel en el computador) y ordenar o editar toda la galería
+(en el celular solo se suben fotos nuevas y se eliminan).
+
+**Número de camiseta:** al inscribir, la app pide a la API los números libres del 1 al 100 en la categoría que le
+corresponde por fecha de nacimiento y sexo. Los hermanos del mismo formulario no pueden repetir número. Si otra familia
+toma el número al mismo tiempo, la API responde 409 "Ese número ya no está disponible, elige otro" y la lista se recarga.
+
+**Galería:** el admin toma la foto o la elige del celular. La app la reduce antes de subirla (máximo 1600 px, JPEG
+calidad 82), con título y descripción opcionales y una etiqueta (club, femenino, torneos, eventos o una categoría). Se
+publica de una vez en la galería del sitio.
 
 ## Arquitectura
 
@@ -25,25 +33,28 @@ lib/
 ├── main.dart / app.dart     arranque, tema, idioma es-CO y aviso "Conectando con el servidor…"
 ├── core/
 │   ├── config.dart          URL de la API (Render en release; --dart-define=API_URL en debug) y de la web
-│   ├── api_client.dart      HTTP + JWT + errores {"detail"} en español + tiempos de espera
+│   ├── api_client.dart      HTTP + JWT + errores {"detail"} en español + tiempos de espera + multipart
 │   ├── token_storage.dart   token en flutter_secure_storage (Keystore de Android, cifrado)
 │   ├── server_status.dart   despierta Render y muestra el aviso mientras tanto
-│   ├── router.dart          go_router: redirección según la sesión y la clave temporal
-│   ├── links.dart           enlaces wa.me y de la web (url_launcher)
-│   ├── validators.dart      mismas reglas y mensajes que el backend y la web
-│   ├── labels.dart, theme.dart
+│   ├── router.dart          go_router: un shell por rol; cada rol solo abre sus rutas
+│   ├── media.dart           cámara o galería, imagen reducida antes de subirla
+│   ├── links.dart           enlaces wa.me, llamadas y compartir
+│   ├── validators.dart, options.dart, labels.dart   mismas reglas y textos que el backend y la web
 ├── data/
-│   ├── models/              SessionUser, Player, PlayerDetail, tracking (asistencia, pagos, observaciones, avisos, club)
-│   └── repositories/        AuthRepository, FamilyRepository (patrón Repository)
+│   ├── models/              SessionUser, Player, PlayerDetail, registro, tracking, staff (asistencia, categorías, avisos)
+│   └── repositories/        Auth, Public, Family, Coach y Admin (patrón Repository)
 ├── features/
-│   ├── auth/                ingresar, recuperar contraseña, inscripción (web), crear contraseña
-│   ├── hijos/               mis hijos, ficha con pestañas
-│   └── avisos/
-└── shared/widgets.dart      aviso de servidor, errores, etiquetas de estado, botón de WhatsApp
+│   ├── auth/                ingresar, recuperar y crear contraseña
+│   ├── registro/            registro en 4 pasos y campos compartidos (selector de camiseta)
+│   ├── hijos/, avisos/, cuenta/   panel del padre
+│   ├── profesor/            asistencia, categorías, ficha del deportista, avisos
+│   └── admin/               resumen, inscripciones, pagos, cobros, riesgo, gestión, galería y CrudScreen (Factory)
+└── ui/                      sistema de diseño Material 3: tokens, tema, componentes, formularios, responsive, shell
 ```
 
 **Estado con Riverpod** (y no Provider), por tres razones:
-- los proveedores no dependen del `BuildContext`, así que se prueban sin widgets;
+- los proveedores no dependen del `BuildContext`, así que se prueban sin widgets y se reemplazan por datos falsos en
+  las capturas;
 - los errores de dependencias se detectan al compilar;
 - `AsyncNotifier` y `FutureProvider` modelan "cargando / error / datos", con `autoDispose`.
 
@@ -51,14 +62,26 @@ lib/
 
 | Workflow | Cuándo corre | Qué hace |
 |---|---|---|
-| `.github/workflows/mobile-ci.yml` | En cada push que cambie `mobile/` | `flutter analyze`, `flutter test` y compila el APK, para comprobar que todo está bien |
-| `.github/workflows/android-release.yml` | Al subir un tag `v1.0.0`, `v1.0.1`… | Lo anterior, más: firma el APK con el keystore de los *secrets* y lo publica en **GitHub Releases** con su SHA-256 |
+| `.github/workflows/mobile-ci.yml` | En cada push que cambie `mobile/` | `flutter analyze`, `flutter test`, **capturas** de 27 pantallas en 6 tamaños (320 a 800 dp) y 2 tamaños de letra (artefacto `capturas-app`) y compila el APK |
+| `.github/workflows/android-release.yml` | Al subir un tag `v1.1.0`, `v1.1.1`… | Lo anterior, más: firma con el keystore de los *secrets* y publica en **GitHub Releases** el APK universal, los APKs por procesador y sus SHA-256 |
 
-Resultado: `https://github.com/<usuario>/<repo>/releases/download/v1.0.0/atletico-sucre-v1.0.0.apk`
+Archivos de cada release (por ejemplo `v1.1.0`):
+
+| Archivo | Para quién |
+|---|---|
+| `atletico-sucre-v1.1.0.apk` | **Universal**: cualquier Android. Es el que enlaza el sitio |
+| `atletico-sucre-v1.1.0-arm64-v8a.apk` | Más liviano; casi todos los celulares desde 2017 |
+| `atletico-sucre-v1.1.0-armeabi-v7a.apk` | Más liviano; celulares antiguos de 32 bits |
+| `atletico-sucre-v1.1.0-x86_64.apk` | Emuladores y algunas tablets Intel |
+| `atletico-sucre-v1.1.0.sha256` | Huellas SHA-256 de los cuatro |
+
+> Los APKs por procesador llevan un número de versión interno más alto (Flutter le suma 1000, 2000 o 4000). Quien
+> instale uno debe actualizar con la misma variante: Android no deja pasar a la universal sin desinstalar. Por eso el
+> sitio siempre enlaza la universal.
 
 - `applicationId`: `co.atleticosucre.app`. Nombre: **Atlético Sucre**. Ícono: el escudo (`flutter_launcher_icons`).
 - Android 7.0 o superior (`minSdk 24`).
-- La versión sale del tag (`v1.0.0` → `1.0.0`). El *build number* es el número de la ejecución del workflow.
+- La versión sale del tag (`v1.1.0` → `1.1.0`). El *build number* es el número de la ejecución del workflow.
 
 ## Firma del APK (una sola vez, sin Flutter en tu PC)
 
@@ -132,21 +155,21 @@ Con los *secrets* creados y el código en `main`:
 cd /d D:\Users\User\Proyecto_Final_Atletico_Sucre
 git checkout main
 git pull
-git tag v1.0.0
-git push origin v1.0.0
+git tag v1.1.0
+git push origin v1.1.0
 ```
 Sigue el progreso en GitHub → **Actions → App móvil - publicar APK** (unos 10 minutos). Al terminar aparece en
 **Releases**.
 
 Después, en la web: **Admin → Ajustes y app → App móvil**:
-- **Versión:** `1.0.0`.
+- **Versión:** `1.1.0`.
 - **Número de compilación:** el número de la ejecución de Actions.
-- **URL del APK:** el enlace del archivo `.apk` de la release.
+- **URL del APK:** el enlace del APK **universal** (`atletico-sucre-vX.Y.Z.apk`, sin procesador en el nombre).
 - **Android mínimo:** `7.0`.
 
 Pulsa **Publicar** y luego **Marcar como actual**. La sección "Descarga nuestra app" del sitio mostrará el botón y el QR.
 
-Para una versión nueva: sube `version:` en `pubspec.yaml` si quieres, haz commit y crea el tag siguiente (`v1.0.1`).
+Para una versión nueva: sube `version:` en `pubspec.yaml` si quieres, haz commit y crea el tag siguiente (`v1.1.1`).
 
 ## Desarrollo local (opcional)
 

@@ -14,7 +14,11 @@ Guion para una presentación de 10 a 15 minutos, explicaciones técnicas, pregun
 - [ ] Probar en local que todo corre: `uvicorn` y `npm start` (ver [Plan B](#plan-b)).
 
 **10 minutos antes**
-- [ ] Ejecutar `scripts\despertar.bat`. Debe mostrar 4 veces OK.
+- [ ] Revisar en [cron-job.org](https://cron-job.org) → History que el monitor de `/health` responde 200 cada 10 minutos
+      (ver "Mantener el servicio activo" en el README). Con eso Render ya está despierto.
+- [ ] Ejecutar `scripts\despertar.bat` de todas formas. Debe mostrar 4 veces OK.
+- [ ] En el celular, la app **v1.1.0** instalada y con sesión del padre de prueba. Tener a mano el celular del profesor
+      y del admin para cambiar de cuenta (es el mismo login).
 - [ ] Abrir 4 ventanas del navegador: una normal y 3 de incógnito o con perfiles distintos, para tener cada rol con su sesión:
   1. Sitio público, sin sesión.
   2. Padre de prueba.
@@ -48,6 +52,9 @@ para cada rol: padre, profesor y administrador. Además incluye un modelo que al
    pedimos correo: el usuario es el celular de WhatsApp del acudiente, porque en el club todo se comunica por WhatsApp."
 3. Paso 2, el acudiente; paso 3, uno o dos hijos. **Decir:** "La categoría se asigna sola por año de nacimiento, y las niñas
    pueden ir a Femenino. Es el patrón Strategy."
+   Mostrar el **número de camiseta**: solo se ofrecen los libres del 1 al 100 en esa categoría, y un hermano no puede
+   elegir el mismo. **Decir:** "Si dos familias eligen el mismo número al mismo tiempo, un índice único parcial en
+   PostgreSQL detiene a la segunda: recibe 'Ese número ya no está disponible, elige otro' y la lista se recarga."
 4. Paso 4, las autorizaciones: **Ley 1581 obligatoria** y uso de imagen opcional. **Decir:** "Guardamos la versión del texto,
    la fecha y la IP."
 5. Se puede enviar o detenerse antes de enviar, para no crear datos. **Decir:** "Todo se guarda en una sola transacción: si
@@ -64,9 +71,12 @@ para cada rol: padre, profesor y administrador. Además incluye un modelo que al
    - **Observaciones** del profesor.
 3. **Seguridad en vivo:** cambiar en la URL `/padre/hijos/ID` por el ID de un hijo de otra familia. Aparece "no encontrado".
    **Decir:** "Respondemos 404 y no 403, para no revelar que ese niño existe."
-4. **App Android** (si ya publicaste el APK): en el celular, abrir "Atlético Sucre", entrar con el celular del padre de
-   prueba y mostrar Mis hijos → Pagos → **Enviar comprobante por WhatsApp**. **Decir:** "El APK no se compila en un PC:
-   GitHub Actions lo prueba, lo firma con una llave guardada como secreto y lo publica en Releases cuando creamos un tag."
+4. **App Android (v1.1.0)**: en el celular, abrir "Atlético Sucre" con la sesión del padre: Mis hijos → Pagos →
+   **Subir comprobante** con la cámara, o **Enviar comprobante por WhatsApp**. Luego salir y entrar con el celular del
+   **profesor**: la misma app abre su panel (Asistencia, Categorías, Avisos). **Decir:** "Es un solo login: la API dice el
+   rol y la app abre el panel que corresponde; un rol no puede abrir las pantallas de otro. El APK no se compila en un
+   PC: GitHub Actions lo prueba, toma 324 capturas en 6 tamaños de pantalla, lo firma con una llave guardada como secreto
+   y lo publica en Releases cuando creamos un tag."
 
 ### 5. Panel del profesor (2 min), ventana 3
 1. **Asistencia de hoy**: elegir el entrenamiento y marcar a todos presentes con un toque; cambiar uno a "tarde" y guardar.
@@ -86,6 +96,9 @@ para cada rol: padre, profesor y administrador. Además incluye un modelo que al
 3. **Pagos**: verificar el comprobante que reportó el padre; mostrar "en mora" con el botón de recordatorio por WhatsApp y la
    exportación a CSV.
 4. **Profesores**: crear la cuenta, y activarla o desactivarla. **Ajustes**: tarifas, día de pago, Nequi y WhatsApp.
+5. **En la app, como admin** (opcional, 30 s): Inicio, Inscritos, Pagos y Cobros abajo; en **Más → Galería: subir
+   fotos**, tomar una foto y publicarla. Aparece en la galería del sitio público. **Decir:** "La app reduce la foto antes
+   de subirla; exportar CSV y ordenar la galería quedan en la web porque son tareas de computador."
 
 ### 7. Riesgo de deserción (1,5 min), ventana 4
 1. **Admin → Riesgo de deserción**. Leer el aviso: **"Modelo de demostración entrenado con datos sintéticos"**.
@@ -96,10 +109,11 @@ para cada rol: padre, profesor y administrador. Además incluye un modelo que al
 
 ### 8. Cierre (1 min)
 - **Calidad:**
-  - 166 pruebas del backend y 40 del frontend;
+  - 200 pruebas del backend, 47 del frontend y las de la app con 324 capturas;
   - axe sin violaciones en 23 páginas;
   - Lighthouse con 100 en accesibilidad, buenas prácticas y SEO (ver la [tabla](#lighthouse)).
-- **App Android:** el APK se construye y se firma en GitHub Actions y se descarga desde la web con botón y QR.
+- **App Android para padres, profesores y administradores:** el APK se construye y se firma en GitHub Actions y se descarga
+  desde la web con botón y QR (APK universal; en Releases también hay uno por procesador, más liviano).
 - **Pendiente:** reentrenar el modelo cuando el club tenga datos reales de retiros.
 - **Decir:** "Todo está desplegado y en uso: Vercel, Render y Supabase, con costo cero."
 
@@ -208,7 +222,9 @@ Dentro de la API, el orden es **router → service → repository → modelo**:
 
 11. **¿Cómo protegen los archivos (fotos y comprobantes)?**
     Están en un bucket **privado**. La API valida tipo, tamaño y firma al subir y les pone un nombre aleatorio. Al pedirlos,
-    verifica que el usuario tenga derecho y responde con una URL firmada que vence en minutos. Sin sesión, 401.
+    verifica que el usuario tenga derecho y responde con una URL firmada que vence en minutos. Sin sesión, 401. Las fotos de
+    la galería que sube el admin desde la app están en el mismo bucket privado; el sitio las muestra por
+    `/public/gallery/{id}/image`, que solo entrega fotos de la galería.
 
 12. **¿Qué pasa si alguien intenta adivinar contraseñas?**
     Después de 5 intentos fallidos con un celular en 15 minutos, o 20 desde una IP, la API responde 429 con "Demasiados intentos
@@ -216,16 +232,20 @@ Dentro de la API, el orden es **router → service → repository → modelo**:
     caracteres que obliga a crear una nueva al entrar y se la envía por WhatsApp.
 
 13. **¿Cómo probaron que funciona?**
-    - 166 pruebas en pytest, sobre una base SQLite temporal, nunca la real: flujos completos (registro → aprobación →
+    - 200 pruebas en pytest, sobre una base SQLite temporal, nunca la real: flujos completos (registro → aprobación →
       asistencia → pagos), aislamiento entre familias, roles en todas las rutas, límite de intentos, archivos, encabezados y el
       modelo.
-    - 36 pruebas en Vitest para el frontend.
+    - 47 pruebas en Vitest para el frontend.
+    - En la app, pruebas de modelos, validaciones, registro, profesor y admin, y 324 capturas (27 pantallas × 6 tamaños ×
+      2 tamaños de letra) que fallan si algo se desborda.
     - axe-core sin violaciones en 23 páginas a 360, 768 y 1280 px, y Lighthouse en producción.
 
 14. **¿Cuánto cuesta mantenerlo y qué limitaciones tiene?**
     Cero pesos: planes gratis de Vercel, Render y Supabase. La limitación principal es que Render se duerme tras 15 minutos y
-    la primera visita tarda unos 50 s; la web muestra "Conectando con el servidor…". Con un plan de 7 dólares al mes no se
-    duerme. Supabase gratis pausa el proyecto tras 7 días sin actividad.
+    la primera visita tarda unos 50 s. Lo evitamos con **cron-job.org**, que visita `/health` cada 10 minutos: esa ruta no
+    consulta la base en cada visita (solo un `SELECT 1` cada 6 horas, que además evita que Supabase pause el proyecto) y no
+    llena los logs. Ojo: el plan gratis da 750 horas al mes por workspace; un servicio despierto todo el mes cabe, dos no.
+    Con el plan Starter (unos 7 dólares al mes) no se duerme. La web y la app conservan "Conectando con el servidor…".
 
 15. **¿Qué falta y qué harían después?**
     - Publicar la app en Google Play (hoy se instala como APK desde la web).

@@ -12,9 +12,17 @@ Plataforma web de la escuela de fútbol **Club Atlético Sucre**, "Embajadores d
 - **Panel del administrador:** inscripciones (con "Avisar por WhatsApp"), deportistas, pagos, **recordatorios por WhatsApp**,
   profesores, claves temporales, categorías y horarios, noticias, galería, ajustes con las plantillas de los mensajes y
   **riesgo de deserción** (modelo de aprendizaje automático).
-- **App Android para padres (Flutter):** ingreso por celular, mis hijos, horario y sede, asistencia, pagos con "Enviar
-  comprobante por WhatsApp", observaciones y avisos. El APK se construye y firma en **GitHub Actions** y se publica en
-  GitHub Releases (ver [mobile/README.md](mobile/README.md)).
+- **App Android (Flutter) para los tres roles, con un solo login:** cada cuenta entra con su celular y la app abre su panel.
+  - **Padre:** mis hijos, horario y sede, asistencia, pagos con comprobante desde la cámara o "Enviar comprobante por
+    WhatsApp", observaciones, avisos, registro en 4 pasos, inscribir otro hijo (con el selector de número de camiseta)
+    y mis datos.
+  - **Profesor:** asistencia por entrenamiento, categorías y fichas (salud, llamar al contacto de emergencia, dorsal y
+    posición, observaciones) y avisos que se comparten por WhatsApp.
+  - **Administrador:** resumen, inscripciones, pagos (comprobantes y pagos recibidos), cobros por WhatsApp, deportistas,
+    riesgo, profesores y claves temporales, categorías, sedes y horarios, noticias, **subir fotos a la galería**, avisos,
+    ajustes y versiones de la app. Exportar CSV y ordenar o editar toda la galería quedan en la web.
+  - El APK se construye, se prueba (con capturas en 6 tamaños de pantalla) y se firma en **GitHub Actions**, y se publica
+    en GitHub Releases: un APK universal y uno por procesador (ver [mobile/README.md](mobile/README.md)).
 
 > "Importa más el cómo se gana que el resultado."
 
@@ -26,7 +34,7 @@ Plataforma web de la escuela de fútbol **Club Atlético Sucre**, "Embajadores d
 | API (Render) | https://proyecto-final-atletico-sucre.onrender.com: documentación interactiva en [/docs](https://proyecto-final-atletico-sucre.onrender.com/docs) y estado en [/health](https://proyecto-final-atletico-sucre.onrender.com/health) |
 | Base de datos | PostgreSQL en Supabase (Session pooler, puerto 5432), con RLS activado en todas las tablas |
 | Archivos privados | Supabase Storage, bucket privado `atletico-sucre` (fotos y comprobantes) |
-| APK Android | GitHub Releases (lo publica `.github/workflows/android-release.yml` al subir un tag `v1.0.0`); el sitio lo ofrece en "Descarga nuestra app" con botón y QR |
+| APK Android | GitHub Releases (lo publica `.github/workflows/android-release.yml` al subir un tag `v1.1.0`): APK **universal** (el que enlaza el sitio en "Descarga nuestra app", con botón y QR) y APKs por procesador (arm64-v8a, armeabi-v7a, x86_64) |
 
 > El plan gratis de Render se duerme tras 15 minutos sin uso y la primera visita tarda unos 50 s. Antes de una presentación
 > corre `scripts\despertar.bat` (ver [Antes de presentar](#antes-de-presentar)).
@@ -255,6 +263,7 @@ tienen la forma `{"detail": "texto en español"}`.
 | GET | `/public/club` | Tarifas, datos de pago, contacto y política de datos |
 | GET | `/public/venues`, `/public/categories`, `/public/schedule`, `/public/coaches` | Sedes, categorías, horario semanal y cuerpo técnico |
 | GET | `/public/news`, `/public/news/{slug}`, `/public/gallery` | Noticias y galería |
+| GET | `/public/gallery/{id}/image` | Foto de la galería subida desde la app (sale del almacenamiento privado) |
 | GET | `/public/jersey-numbers?birth_date=&sex=` o `?category_id=` | Números de camiseta libres (1 a 100) en la categoría; 120 consultas cada 15 min por IP |
 | GET | `/app-release` | Versión actual del APK (`null` mientras no haya) |
 | GET | `/health` | Estado del servidor |
@@ -326,6 +335,7 @@ tienen la forma `{"detail": "texto en español"}`.
 | GET / POST | `/admin/payments` | Pagos con filtros / registrar un pago recibido por WhatsApp (Nequi) o en efectivo |
 | POST | `/admin/payments/{id}/verify`, `/reject` | Verificar o rechazar un pago reportado |
 | GET | `/admin/payments/{id}/receipt`, `/admin/payments/overdue`, `/admin/payments/export.csv` | Comprobante, mora con WhatsApp y exportar a Excel |
+| POST / GET | `/admin/gallery/photo`, `/admin/gallery/recent` | Subir una foto a la galería (desde la app, ya comprimida) / últimas fotos |
 | CRUD | `/admin/news`, `/admin/gallery`, `/admin/venues`, `/admin/categories`, `/admin/training-sessions` | Contenido y catálogo |
 | GET / POST | `/admin/app-releases`, `/admin/app-releases/{id}/current` | Versiones del APK |
 | GET / PUT | `/admin/settings` | Tarifas, día de pago, Nequi, WhatsApp, política de datos y plantillas de los mensajes |
@@ -559,9 +569,12 @@ Estima qué deportistas **aprobados** podrían abandonar el club, para que el ad
 ## Calidad
 
 - **Pruebas:**
-  - **Backend (pytest, 181):** recuperación por WhatsApp (firma, remitente, código de un solo uso), acceso del admin, registro e ingreso por celular, claves temporales, recordatorios y mensajes de WhatsApp, roles, aislamiento entre familias, pagos, asistencia por turno, riesgo, límite de
+  - **Backend (pytest, 200):** número de camiseta (incluida la carrera entre dos familias), galería desde la app, `/health` liviano, recuperación por WhatsApp (firma, remitente, código de un solo uso), acceso del admin, registro e ingreso por celular, claves temporales, recordatorios y mensajes de WhatsApp, roles, aislamiento entre familias, pagos, asistencia por turno, riesgo, límite de
     intentos, validación de archivos, encabezados y CORS, más una prueba automática por cada ruta privada.
-  - **Frontend (Vitest, 41):** recuperación por WhatsApp con consulta cada 3 s, formularios, guards, interceptor, paneles, riesgo, recordatorios y enlaces de WhatsApp.
+  - **Frontend (Vitest, 47):** selector de número de camiseta, recuperación por WhatsApp con consulta cada 3 s, formularios, guards, interceptor, paneles, riesgo, recordatorios y enlaces de WhatsApp.
+  - **App (flutter test):** modelos, validaciones, registro, profesor y admin, más **324 capturas** (27 pantallas de
+    los tres roles × 6 tamaños × 2 tamaños de letra) que también fallan si algo se desborda. Se ven en el artefacto
+    `capturas-app` de cada ejecución de "App móvil - pruebas".
 - **Accesibilidad:** las 23 páginas se revisaron con axe-core a 360, 768 y 1280 px. Tienen 0 violaciones, sin scroll
   horizontal, con etiquetas en todos los campos, foco visible, navegación con teclado y enlace "Saltar al contenido".
 - **Lighthouse en producción:** ver la tabla en [docs/SUSTENTACION.md](docs/SUSTENTACION.md#lighthouse).
@@ -574,6 +587,6 @@ Estima qué deportistas **aprobados** podrían abandonar el club, para que el ad
 | 1-3. Backend, base de datos y despliegue en Render | Lista |
 | 4-5. Sitio público, registro y paneles de padre, profesor y admin | Lista |
 | 6. Producción en Vercel y Supabase Storage | Lista |
-| 7. App móvil Flutter | Lista: compila y pasa las pruebas en GitHub Actions. Para publicar el primer APK falta crear el keystore y los *secrets* (pasos en [mobile/README.md](mobile/README.md)) y subir el tag `v1.0.0` |
+| 7. App móvil Flutter | Lista: paneles de padre, profesor y admin con un solo login; v1.1.0 publicada en GitHub Releases (universal + por procesador), firmada en GitHub Actions |
 | 8. Modelo de riesgo de deserción | Lista (con datos sintéticos) |
 | 9. Revisión final: pruebas, seguridad, accesibilidad, Lighthouse y documentación | Lista |
