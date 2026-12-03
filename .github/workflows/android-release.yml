@@ -160,9 +160,20 @@ jobs:
           fi
           mkdir -p ../dist
           cp build/app/outputs/flutter-apk/app-release.apk "../dist/atletico-sucre-$TAG.apk"
+
+      - name: Compilar los APK por procesador (más livianos)
+        shell: bash
+        run: |
+          VERSION="${TAG#v}"
+          # Same signature; Gradle dependencies are already downloaded by the universal build.
+          flutter build apk --release --split-per-abi --build-name="$VERSION" --build-number="${{ github.run_number }}"
+          for abi in arm64-v8a armeabi-v7a x86_64; do
+            cp "build/app/outputs/flutter-apk/app-$abi-release.apk" "../dist/atletico-sucre-$TAG-$abi.apk"
+          done
           cd ../dist
-          sha256sum "atletico-sucre-$TAG.apk" > "atletico-sucre-$TAG.apk.sha256"
-          cat "atletico-sucre-$TAG.apk.sha256"
+          sha256sum *.apk > "atletico-sucre-$TAG.sha256"
+          cat "atletico-sucre-$TAG.sha256"
+          ls -l
 
       - name: Mostrar el certificado con el que se firmó
         # Informative only (never blocks the release). With minSdk 24 the APK uses signature scheme v2/v3.
@@ -171,7 +182,7 @@ jobs:
           set +e
           APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner 2>/dev/null | sort -V | tail -1)
           if [ -z "$APKSIGNER" ]; then echo "apksigner no está disponible; se omite."; exit 0; fi
-          out=$("$APKSIGNER" verify --verbose --print-certs ../dist/*.apk 2>&1)
+          out=$("$APKSIGNER" verify --verbose --print-certs "../dist/atletico-sucre-$TAG.apk" 2>&1)
           echo "$out" | grep -E "Verified using|certificate SHA-256" || echo "$out" | head -20
           exit 0
 
@@ -186,13 +197,24 @@ jobs:
           name: Atlético Sucre ${{ env.TAG }}
           files: |
             dist/atletico-sucre-${{ env.TAG }}.apk
-            dist/atletico-sucre-${{ env.TAG }}.apk.sha256
+            dist/atletico-sucre-${{ env.TAG }}-arm64-v8a.apk
+            dist/atletico-sucre-${{ env.TAG }}-armeabi-v7a.apk
+            dist/atletico-sucre-${{ env.TAG }}-x86_64.apk
+            dist/atletico-sucre-${{ env.TAG }}.sha256
           body: |
-            App para padres de familia del **Club Atlético Sucre** (Android 7.0 o superior).
+            App del **Club Atlético Sucre** para padres de familia, profesores y administradores (Android 7.0 o superior).
+
+            **¿Cuál descargo?**
+            - `atletico-sucre-${{ env.TAG }}.apk` — **universal**, funciona en cualquier celular Android. Si no sabes cuál elegir, usa esta (es la del sitio web).
+            - `…-arm64-v8a.apk` — más liviana, para casi todos los celulares de 2017 en adelante.
+            - `…-armeabi-v7a.apk` — más liviana, para celulares antiguos de 32 bits.
+            - `…-x86_64.apk` — emuladores y algunas tablets con procesador Intel.
+
+            Si instalas una versión por procesador, actualiza siempre con la misma variante: Android no deja pasar de una por procesador a la universal sin desinstalar primero.
 
             **Cómo instalarla**
-            1. Descarga `atletico-sucre-${{ env.TAG }}.apk` desde el celular.
+            1. Descarga el APK desde el celular.
             2. Ábrela. Si Android pide permiso, toca **Configuración** y activa **Permitir de esta fuente** (instalar apps desconocidas) para tu navegador o el administrador de archivos.
-            3. Vuelve atrás, toca **Instalar** y entra con tu **celular (WhatsApp)** y tu contraseña.
+            3. Vuelve atrás, toca **Instalar** y entra con tu **celular (WhatsApp)** y tu contraseña: la app abre el panel que corresponde a tu cuenta.
 
             La app no pide permisos especiales: solo usa internet y abre WhatsApp para enviar comprobantes.
