@@ -27,13 +27,18 @@ class AppShell extends StatelessWidget {
     if (!WindowSize.of(context).usesRail) {
       return Scaffold(
         body: shell,
-        bottomNavigationBar: NavigationBar(
-          selectedIndex: shell.currentIndex,
-          onDestinationSelected: _go,
-          destinations: [
-            for (final d in destinations)
-              NavigationDestination(icon: Icon(d.icon), selectedIcon: Icon(d.selectedIcon), label: d.label),
-          ],
+        // Five tabs on a narrow phone leave ~64 dp per label: cap its text scale so no word is split in two
+        // (the screen content still follows the system text size).
+        bottomNavigationBar: MediaQuery.withClampedTextScaling(
+          maxScaleFactor: destinations.length >= 5 ? 1.0 : 1.3,
+          child: NavigationBar(
+            selectedIndex: shell.currentIndex,
+            onDestinationSelected: _go,
+            destinations: [
+              for (final d in destinations)
+                NavigationDestination(icon: Icon(d.icon), selectedIcon: Icon(d.selectedIcon), label: d.label),
+            ],
+          ),
         ),
       );
     }

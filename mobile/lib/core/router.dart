@@ -136,10 +136,10 @@ StatefulShellRoute _adminShell() => StatefulShellRoute.indexedStack(
       builder: (context, state, shell) => AppShell(
         shell: shell,
         destinations: const [
-          ShellDestination(label: 'Resumen', icon: Icons.dashboard_outlined, selectedIcon: Icons.dashboard),
-          ShellDestination(label: 'Inscripciones', icon: Icons.how_to_reg_outlined, selectedIcon: Icons.how_to_reg),
+          ShellDestination(label: 'Inicio', icon: Icons.dashboard_outlined, selectedIcon: Icons.dashboard),
+          ShellDestination(label: 'Inscritos', icon: Icons.how_to_reg_outlined, selectedIcon: Icons.how_to_reg),
           ShellDestination(label: 'Pagos', icon: Icons.payments_outlined, selectedIcon: Icons.payments),
-          ShellDestination(label: 'Recordatorios', icon: Icons.notifications_outlined, selectedIcon: Icons.notifications),
+          ShellDestination(label: 'Cobros', icon: Icons.notifications_outlined, selectedIcon: Icons.notifications),
           ShellDestination(label: 'Más', icon: Icons.menu, selectedIcon: Icons.menu_open),
         ],
       ),
