@@ -17,7 +17,7 @@ import config
 from database import SessionLocal
 from enums import CategoryGender, PaymentConcept, PaymentMethod, PaymentStatus, Role, TrainingShift
 from main import init_database
-from models import Attendance, Category, Coach, GalleryItem, Payment, Player, TrainingSession, User, Venue
+from models import AppRelease, Attendance, Category, Coach, GalleryItem, Payment, Player, TrainingSession, User, Venue
 from repositories import SettingsRepository, UserRepository
 from schemas import ApproveIn, RegisterIn
 from security import hash_password
@@ -203,6 +203,21 @@ def seed_club(session: Session) -> None:
     for order, (title, caption, file_name, tag) in enumerate(GALLERY):
         _get_or_create(session, GalleryItem, {"title": title},
                        {"caption": caption, "media_url": f"/img/galeria/{file_name}", "tag": tag, "display_order": order})
+
+    # App release (v1.1.0) - only in development
+    if config.IS_DEVELOPMENT:
+        existing = session.query(AppRelease).filter(AppRelease.version == '1.1.0').first()
+        if not existing:
+            release = AppRelease(
+                version='1.1.0',
+                build_number=1,
+                apk_url='https://github.com/DeividJulian/Proyecto_Final_Atletico_Sucre/releases/download/v1.1.0/atletico-sucre-v1.1.0.apk',
+                release_notes='Galería en app (subir foto, lista, borrado), selector de dorsal, CSV solo en web, mejoras de UX y correcciones.',
+                min_android='7.0',
+                is_current=True,
+                created_by_id=None,
+            )
+            session.add(release)
     session.commit()
 
 

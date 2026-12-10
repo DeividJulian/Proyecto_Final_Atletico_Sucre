@@ -63,7 +63,11 @@ import { FieldError } from './field-error';
       </fieldset>
       <div class="field">
         <label [for]="prefix() + '-jersey'">Número de camiseta *</label>
-        @if (!jerseys() && !loadingJerseys()) {
+        @if (jerseyError()) {
+          <select [id]="prefix() + '-jersey'" disabled>
+            <option>{{ jerseyError() }}</option>
+          </select>
+        } @else if (!jerseys() && !loadingJerseys()) {
           <select [id]="prefix() + '-jersey'" disabled><option>Primero la fecha de nacimiento y el sexo</option></select>
         } @else {
           <select [id]="prefix() + '-jersey'" formControlName="jersey_number" [attr.aria-busy]="loadingJerseys()">
@@ -148,6 +152,7 @@ export class PlayerFields {
   private readonly api = inject(PublicApiService);
   protected readonly jerseys = signal<JerseyNumbers | null>(null);
   protected readonly loadingJerseys = signal(false);
+  protected readonly jerseyError = signal<string | null>(null);
 
   private readonly store = inject(PublicContentStore);
   protected readonly documentTypes = PLAYER_DOCUMENT_TYPES;
@@ -158,6 +163,7 @@ export class PlayerFields {
   /** Live value of birth date and sex, to preview the category with the club's rule. */
   private readonly values = toSignal(
     toObservable(this.form).pipe(switchMap((form) => form.valueChanges.pipe(startWith(form.getRawValue())))),
+    { initialValue: { birth_date: '', sex: '' } as any },
   );
 
   /** Free numbers minus the ones a sibling of this form already picked in the same category. */
@@ -186,11 +192,20 @@ export class PlayerFields {
           return this.api.jerseyNumbers({ birth_date, sex }).pipe(catchError(() => of(null)));
         }),
       )
-      .subscribe((answer) => {
-        this.loadingJerseys.set(false);
-        if (answer === null && !this.jerseys()) return;
-        this.jerseys.set(answer);
-        this.categoryChange.emit(answer?.category_id ?? null);
+      .subscribe({
+        next: (answer) => {
+          this.loadingJerseys.set(false);
+          this.jerseyError.set(null);
+          if (answer === null && !this.jerseys()) return;
+          this.jerseys.set(answer);
+          this.categoryChange.emit(answer?.category_id ?? null);
+        },
+        error: (err) => {
+          this.loadingJerseys.set(false);
+          console.error('Error loading jersey numbers:', err);
+          this.jerseyError.set('No se pudieron cargar los números. Verifica tu conexión.');
+          this.jerseys.set(null);
+        },
       });
 
     // A number that is no longer offered (taken, reserved by a sibling, or another category) is cleared
