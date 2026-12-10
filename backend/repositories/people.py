@@ -72,8 +72,9 @@ class PlayerRepository(SqlAlchemyRepository[Player]):
         return self.session.scalars(statement.order_by(*self.default_order)).all()
 
     def search(
-        self, text: str | None = None, category_id: int | None = None, status: str | None = None
-    ) -> Sequence[Player]:
+        self, text: str | None = None, category_id: int | None = None, status: str | None = None,
+        page: int = 1, size: int = 20
+    ) -> tuple[Sequence[Player], int]:
         statement = select(Player).options(selectinload(Player.guardian), selectinload(Player.category))
         if text:
             like = f"%{text.strip()}%"
@@ -88,12 +89,21 @@ class PlayerRepository(SqlAlchemyRepository[Player]):
             statement = statement.where(Player.category_id == category_id)
         if status:
             statement = statement.where(Player.enrollment_status == status)
-        return self.session.scalars(statement.order_by(*self.default_order)).all()
+        total = self.session.scalar(select(func.count()).select_from(statement.subquery())) or 0
+        offset = (page - 1) * size
+        items = self.session.scalars(statement.order_by(*self.default_order).offset(offset).limit(size)).all()
+        return items, total
 
     def count_by_status(self, status: str) -> int:
         return self.session.scalar(
             select(func.count()).select_from(Player).where(Player.enrollment_status == status)
         ) or 0
+
+    def list_by_status(self, status: str) -> Sequence[Player]:
+        """Return all players with the given enrollment status (no pagination)."""
+        return self.session.scalars(
+            select(Player).where(Player.enrollment_status == status).order_by(*self.default_order)
+        ).all()
 
     def count_by_category(self, status: str) -> list[tuple[int | None, int]]:
         rows = self.session.execute(

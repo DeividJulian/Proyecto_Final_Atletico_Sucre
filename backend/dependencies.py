@@ -4,7 +4,7 @@ Routers ask FastAPI for a service (Depends(get_family_service)); the service rec
 the category strategy and the file storage from here. Tests can replace any of these with
 app.dependency_overrides without touching the services.
 """
-from fastapi import Depends
+from fastapi import Depends, Request
 from sqlalchemy.orm import Session
 
 from database import get_db
@@ -19,6 +19,7 @@ from services.gallery import GalleryService
 from services.payments import PaymentService
 from services.reminders import ReminderService
 from services.risk import RiskService
+from services.rate_limit import ADMIN_WRITE_BY_USER, ADMIN_WRITE_BY_IP, COACH_WRITE_BY_USER, COACH_WRITE_BY_IP, limiter, client_ip
 from services.stats import StatsService
 from services.storage import FileStorage, get_storage
 
@@ -89,3 +90,29 @@ def get_risk_service(db: Session = Depends(get_db), storage: FileStorage = Depen
 
 def get_gallery_service(db: Session = Depends(get_db), storage: FileStorage = Depends(storage_dep)) -> GalleryService:
     return GalleryService(db, storage)
+
+
+# ---------- rate limiting for write endpoints
+
+def admin_write_rate_limit(request: Request):
+    """Rate limit for admin write operations (per user and per IP)."""
+    user = getattr(request.state, "user", None)
+    if user is None:
+        return
+    user_id = user.id
+    limiter.check("Demasiadas operaciones de escritura. Intenta de nuevo en unos minutos.",
+                  (ADMIN_WRITE_BY_USER, str(user_id)), (ADMIN_WRITE_BY_IP, client_ip(request)))
+    limiter.hit(ADMIN_WRITE_BY_USER, str(user_id))
+    limiter.hit(ADMIN_WRITE_BY_IP, client_ip(request))
+
+
+def coach_write_rate_limit(request: Request):
+    """Rate limit for coach write operations (per user and per IP)."""
+    user = getattr(request.state, "user", None)
+    if user is None:
+        return
+    user_id = user.id
+    limiter.check("Demasiadas operaciones de escritura. Intenta de nuevo en unos minutos.",
+                  (COACH_WRITE_BY_USER, str(user_id)), (COACH_WRITE_BY_IP, client_ip(request)))
+    limiter.hit(COACH_WRITE_BY_USER, str(user_id))
+    limiter.hit(COACH_WRITE_BY_IP, client_ip(request))

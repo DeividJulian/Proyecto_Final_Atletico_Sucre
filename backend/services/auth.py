@@ -139,6 +139,13 @@ class AuthService:
             raise Unauthorized(INVALID_LOGIN)
         if not user.is_active:
             raise Unauthorized("Tu cuenta está desactivada. Comunícate con el club.")
+        # Check if temporary password has expired (handle naive datetimes from SQLite)
+        if user.password_expires_at is not None:
+            expires_at = user.password_expires_at
+            if expires_at.tzinfo is None:
+                expires_at = expires_at.replace(tzinfo=timezone.utc)
+            if expires_at < _now():
+                raise Unauthorized("Clave temporal expirada, pide una nueva al admin.")
         user.last_login_at = _now()
         self.session.commit()
         return user
@@ -149,4 +156,5 @@ class AuthService:
         user.password_hash = hash_password(data.new_password)
         user.must_change_password = False
         user.password_changed_at = _now()
+        user.password_expires_at = None  # Clear temporary password expiration
         self.session.commit()

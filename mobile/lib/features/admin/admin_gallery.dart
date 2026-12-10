@@ -153,7 +153,25 @@ class GalleryUploadSheetState extends ConsumerState<GalleryUploadSheet> {
 
   Future<void> _pick() async {
     final path = await ref.read(mediaPickerProvider).pick(context);
-    if (path != null && mounted) setState(() => photoPath = path);
+    if (path != null) {
+      // Validate file size (max 5 MB after compression) and type
+      final file = File(path);
+      final bytes = await file.length();
+      const maxBytes = 5 * 1024 * 1024; // 5 MB
+      if (bytes > maxBytes) {
+        if (mounted) setState(() => _error = 'La imagen supera 5 MB. Elige otra.');
+        return;
+      }
+      final ext = path.split('.').last.toLowerCase();
+      if (!['jpg', 'jpeg', 'png', 'webp'].contains(ext)) {
+        if (mounted) setState(() => _error = 'Solo se aceptan JPG, PNG o WEBP.');
+        return;
+      }
+      if (mounted) setState(() {
+        photoPath = path;
+        _error = null;
+      });
+    }
   }
 
   Future<void> save() async {

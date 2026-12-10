@@ -86,6 +86,9 @@ class User(Base):
     password_changed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
     last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Expiration for temporary passwords (admin-generated). If set and in the past, login is blocked
+    # with 401 "Clave temporal expirada, pide una nueva al admin."
+    password_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     guardian: Mapped["Guardian | None"] = relationship(back_populates="user", uselist=False)
     coach: Mapped["Coach | None"] = relationship(back_populates="user", uselist=False)
@@ -470,3 +473,25 @@ class PasswordRecovery(Base):
     token_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+
+class AuditLog(Base):
+    """Audit trail for sensitive operations: who did what, when, and what changed."""
+    __tablename__ = "audit_logs"
+    __table_args__ = (
+        Index("ix_audit_logs_user_created", "user_id", "created_at"),
+        Index("ix_audit_logs_entity", "entity_type", "entity_id"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int | None] = mapped_column(ForeignKey(USERS_ID, ondelete=SET_NULL))
+    action: Mapped[str] = mapped_column(String(60), nullable=False)  # e.g., "approve_enrollment", "verify_payment"
+    entity_type: Mapped[str] = mapped_column(String(60), nullable=False)  # e.g., "player", "payment"
+    entity_id: Mapped[int | None] = mapped_column(Integer)
+    old_value: Mapped[str | None] = mapped_column(Text)  # JSON snapshot before
+    new_value: Mapped[str | None] = mapped_column(Text)  # JSON snapshot after
+    ip_address: Mapped[str | None] = mapped_column(String(45))  # IPv4 or IPv6
+    user_agent: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+    user: Mapped[User | None] = relationship()

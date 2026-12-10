@@ -10,6 +10,7 @@ import { NotificationService } from '../../../core/services/notification.service
 import { formatCop, formatPhone } from '../../../core/utils/format';
 import { TemporaryPasswordButton } from '../../../shared/whatsapp/temporary-password';
 import { POSITIONS } from '../../profesor/player/coach-player';
+import { PaginatedResponse } from '../../../core/models/staff';
 
 interface Draft {
   category_id: number | null;
@@ -119,6 +120,14 @@ interface Draft {
           <li class="empty card">No hay deportistas con esos filtros.</li>
         }
       </ul>
+
+      @if (pagination().pages > 1) {
+        <nav class="pagination" aria-label="Paginación de deportistas">
+          <button type="button" class="btn btn--outline" (click)="changePage(pagination().page - 1)" [disabled]="pagination().page === 1">← Anterior</button>
+          <span class="pagination__info">Página {{ pagination().page }} de {{ pagination().pages }} ({{ pagination().total }} total)</span>
+          <button type="button" class="btn btn--outline" (click)="changePage(pagination().page + 1)" [disabled]="pagination().page === pagination().pages">Siguiente →</button>
+        </nav>
+      }
     } @else {
       <div class="skeleton"></div>
     }
@@ -132,8 +141,9 @@ interface Draft {
     .item h3 { font-size: 1.1rem; margin: 0 0 2px; }
     .actions { display: flex; gap: 8px; flex-wrap: wrap; }
     .guardian { border-top: 1px solid var(--color-gray-200); padding-top: 10px; display: grid; gap: 6px; }
-    .guardian p { margin: 0; }
     .edit { justify-self: start; min-height: 40px; padding: 6px 16px; }
+    .pagination { display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 16px; flex-wrap: wrap; }
+    .pagination__info { font-size: 0.9rem; color: var(--color-gray-500); }
     @media (min-width: 768px) { .filters { grid-template-columns: 2fr 1fr 1fr auto; } }
     @media (min-width: 1100px) { .list { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; } }
   `,
@@ -156,6 +166,7 @@ export class AdminPlayers implements OnInit {
   protected readonly label = label;
   protected readonly cop = formatCop;
   protected readonly positions = POSITIONS;
+  protected readonly pagination = signal({ page: 1, size: 20, total: 0, pages: 0 });
 
   ngOnInit(): void {
     this.crud.list<Category>('/admin/categories').subscribe({ next: (list) => this.categories.set(list) });
@@ -165,10 +176,19 @@ export class AdminPlayers implements OnInit {
   search(): void {
     this.players.set(null);
     this.drafts = {};
-    this.api.players({ q: this.q.trim(), category_id: this.categoryId, status: this.status }).subscribe({
-      next: (list) => this.players.set(list),
+    const { page, size } = this.pagination();
+    this.api.players({ q: this.q.trim(), category_id: this.categoryId, status: this.status, page, size }).subscribe({
+      next: (res: PaginatedResponse<Player>) => {
+        this.players.set(res.items);
+        this.pagination.update(p => ({ ...p, total: res.total, pages: res.pages }));
+      },
       error: (err) => this.notify.error(apiErrorMessage(err)),
     });
+  }
+
+  changePage(page: number): void {
+    this.pagination.update(p => ({ ...p, page }));
+    this.search();
   }
 
   edit(player: Player, open: boolean): void {

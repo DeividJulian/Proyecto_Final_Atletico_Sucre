@@ -13,6 +13,7 @@ import { formatCop, formatPhone } from '../../../core/utils/format';
 import { downloadBlob, prepareTab, showBlob } from '../../../shared/blob';
 import { ConfirmService } from '../../../shared/confirm/confirm.service';
 import { FieldError } from '../../../shared/forms/field-error';
+import { PaginatedResponse } from '../../../core/models/staff';
 
 type View = 'verificar' | 'todos' | 'mora' | 'efectivo';
 
@@ -40,6 +41,7 @@ export class AdminPayments implements OnInit {
   protected readonly months = MONTHS;
   protected readonly today = new Date().toISOString().slice(0, 10);
   protected readonly years = [new Date().getFullYear() - 1, new Date().getFullYear(), new Date().getFullYear() + 1];
+  protected readonly pagination = signal({ page: 1, size: 20, total: 0, pages: 0 });
 
   protected readonly cashForm = new FormGroup({
     player_id: new FormControl<number | null>(null, Validators.required),
@@ -60,20 +62,30 @@ export class AdminPayments implements OnInit {
 
   show(view: View): void {
     this.view.set(view);
+    this.pagination.update(p => ({ ...p, page: 1 }));
     if (view === 'verificar' || view === 'todos') this.loadPayments();
     if (view === 'mora') this.loadOverdue();
     if (view === 'efectivo' && this.players().length === 0) {
-      this.api.players({ status: 'approved' }).subscribe({ next: (list) => this.players.set(list) });
-      this.api.players({ status: 'pending' }).subscribe({ next: (list) => this.players.update((all) => [...all, ...list]) });
+      this.api.players({ status: 'approved', size: 1000 }).subscribe({ next: (res: PaginatedResponse<Player>) => this.players.set(res.items) });
+      this.api.players({ status: 'pending', size: 1000 }).subscribe({ next: (res: PaginatedResponse<Player>) => this.players.update((all) => [...all, ...res.items]) });
     }
   }
 
   loadPayments(): void {
     this.payments.set(null);
-    this.api.payments({ status: this.view() === 'verificar' ? 'pending_verification' : null }).subscribe({
-      next: (list) => this.payments.set(list),
+    const { page, size } = this.pagination();
+    this.api.payments({ status: this.view() === 'verificar' ? 'pending_verification' : null, page, size }).subscribe({
+      next: (res: PaginatedResponse<PaymentAdmin>) => {
+        this.payments.set(res.items);
+        this.pagination.update(p => ({ ...p, total: res.total, pages: res.pages }));
+      },
       error: (err) => this.notify.error(apiErrorMessage(err)),
     });
+  }
+
+  changePaymentsPage(page: number): void {
+    this.pagination.update(p => ({ ...p, page }));
+    this.loadPayments();
   }
 
   loadOverdue(): void {

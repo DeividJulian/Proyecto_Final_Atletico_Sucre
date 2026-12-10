@@ -9,6 +9,7 @@ import {
   ClubSettings,
   CoachProfile,
   Overdue,
+  PaginatedResponse,
   PaymentAdmin,
   PaymentAdminInput,
   PlayerAdminUpdate,
@@ -43,8 +44,8 @@ export class AdminApiService {
 
   // ---------- enrollments and players
 
-  enrollments(status = 'pending'): Observable<Player[]> {
-    return this.http.get<Player[]>(`${this.base}/enrollments`, { params: { status } });
+  enrollments(status = 'pending', page = 1, size = 20): Observable<PaginatedResponse<Player>> {
+    return this.http.get<PaginatedResponse<Player>>(`${this.base}/enrollments`, { params: { status, page, size } });
   }
 
   approve(playerId: number, data: { category_id?: number | null; monthly_fee?: number | null }): Observable<Player> {
@@ -60,8 +61,8 @@ export class AdminApiService {
     return this.http.get<WhatsAppMessage>(`${this.base}/enrollments/${playerId}/whatsapp`);
   }
 
-  players(filters: { q?: string; category_id?: number | null; status?: string | null }): Observable<Player[]> {
-    return this.http.get<Player[]>(`${this.base}/players`, { params: params(filters) });
+  players(filters: { q?: string; category_id?: number | null; status?: string | null; page?: number; size?: number }): Observable<PaginatedResponse<Player>> {
+    return this.http.get<PaginatedResponse<Player>>(`${this.base}/players`, { params: params(filters) });
   }
 
   player(id: number): Observable<PlayerDetail> {
@@ -74,8 +75,8 @@ export class AdminApiService {
 
   // ---------- payments
 
-  payments(filters: { status?: string | null; player_id?: number | null; year?: number | null; month?: number | null }): Observable<PaymentAdmin[]> {
-    return this.http.get<PaymentAdmin[]>(`${this.base}/payments`, { params: params(filters) });
+  payments(filters: { status?: string | null; player_id?: number | null; year?: number | null; month?: number | null; page?: number; size?: number }): Observable<PaginatedResponse<PaymentAdmin>> {
+    return this.http.get<PaginatedResponse<PaymentAdmin>>(`${this.base}/payments`, { params: params(filters) });
   }
 
   registerPayment(data: PaymentAdminInput): Observable<PaymentAdmin> {

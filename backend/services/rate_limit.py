@@ -40,6 +40,12 @@ RECOVERY_START_BY_PHONE = Rule("recovery-start-phone", limit=3, window_seconds=6
 RECOVERY_START_BY_IP = Rule("recovery-start-ip", limit=10, window_seconds=60 * 60)
 RECOVERY_STATUS_BY_IP = Rule("recovery-status-ip", limit=400, window_seconds=15 * 60)  # polling every 3 s
 RECOVERY_RESET_BY_IP = Rule("recovery-reset-ip", limit=10, window_seconds=15 * 60)
+# Admin write operations (per user from JWT)
+ADMIN_WRITE_BY_USER = Rule("admin-write-user", limit=60, window_seconds=60)  # 60 writes/min per admin
+ADMIN_WRITE_BY_IP = Rule("admin-write-ip", limit=200, window_seconds=60 * 60)  # 200/hour per IP
+# Coach write operations (per user from JWT)
+COACH_WRITE_BY_USER = Rule("coach-write-user", limit=120, window_seconds=60)  # 120 writes/min per coach
+COACH_WRITE_BY_IP = Rule("coach-write-ip", limit=300, window_seconds=60 * 60)  # 300/hour per IP
 
 
 def _wait_text(seconds: int) -> str:

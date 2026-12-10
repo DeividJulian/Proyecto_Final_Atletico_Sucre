@@ -1,7 +1,7 @@
 """Admin panel (/admin): everything a coach can do plus the management of the club."""
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, File, Form, Query, UploadFile, status
+from fastapi import APIRouter, Depends, File, Form, Query, Request, UploadFile, status
 from fastapi.responses import Response
 from sqlalchemy.orm import Session
 
@@ -18,6 +18,7 @@ from dependencies import (
     get_risk_service,
     get_settings_service,
     get_stats_service,
+    admin_write_rate_limit,
 )
 from enums import EnrollmentStatus, PaymentStatus
 from models import User
@@ -38,6 +39,8 @@ from schemas import (
     NewsIn,
     NewsOut,
     OverdueOut,
+    PageParams,
+    PaginatedResponse,
     PaymentAdminIn,
     PaymentAdminOut,
     PlayerAdminUpdate,
@@ -94,18 +97,38 @@ def risk(service: Annotated[RiskService, Depends(get_risk_service)], category_id
 
 # ---------- enrollments and players
 
-@router.get("/enrollments", response_model=list[PlayerOut], summary="Inscripciones por estado (por defecto, pendientes)")
-def enrollments(service: Enrollments, status_filter: EnrollmentStatus = Query(default=EnrollmentStatus.PENDING, alias="status")):
-    return [player_out(p) for p in service.pending(status_filter)]
+@router.get("/enrollments", response_model=PaginatedResponse[PlayerOut], summary="Inscripciones por estado (por defecto, pendientes, paginado)")
+def enrollments(
+    service: Enrollments,
+    status_filter: EnrollmentStatus = Query(default=EnrollmentStatus.PENDING, alias="status"),
+    page: int = Query(default=1, ge=1),
+    size: int = Query(default=20, ge=1, le=100),
+):
+    # Reuse the search with enrollment_status filter
+    items, total = PlayerRepository(service.session).search(
+        text=None, category_id=None, status=status_filter.value, page=page, size=size
+    )
+    return PaginatedResponse(items=[player_out(p) for p in items], total=total, page=page, size=size, pages=(total + size - 1) // size)
 
 
 @router.post("/enrollments/{player_id}/approve", response_model=PlayerOut, summary="Aprobar una inscripción")
-def approve(player_id: int, admin: Admin, service: Enrollments, data: ApproveIn | None = None):
+def approve(
+    player_id: int,
+    admin: Admin,
+    service: Enrollments,
+    data: ApproveIn | None = None,
+    _rl: None = Depends(admin_write_rate_limit),
+):
     return player_out(service.approve(admin, player_id, data or ApproveIn()))
 
 
 @router.post("/enrollments/{player_id}/reject", response_model=PlayerOut, summary="Rechazar una inscripción")
-def reject(player_id: int, data: RejectIn, service: Enrollments):
+def reject(
+    player_id: int,
+    data: RejectIn,
+    service: Enrollments,
+    _rl: None = Depends(admin_write_rate_limit),
+):
     return player_out(service.reject(player_id, data))
 
 
@@ -118,14 +141,17 @@ def enrollment_whatsapp(player_id: int, service: Enrollments):
     return service.whatsapp_notice(player_id)
 
 
-@router.get("/players", response_model=list[PlayerOut], summary="Buscar deportistas")
+@router.get("/players", response_model=PaginatedResponse[PlayerOut], summary="Buscar deportistas (paginado)")
 def players(
     db: Db,
     q: str | None = Query(default=None, description="Nombre o documento"),
     category_id: int | None = None,
     status_filter: EnrollmentStatus | None = Query(default=None, alias="status"),
+    page: int = Query(default=1, ge=1),
+    size: int = Query(default=20, ge=1, le=100),
 ):
-    return [player_out(p) for p in PlayerRepository(db).search(q, category_id, status_filter)]
+    items, total = PlayerRepository(db).search(q, category_id, status_filter, page=page, size=size)
+    return PaginatedResponse(items=[player_out(p) for p in items], total=total, page=page, size=size, pages=(total + size - 1) // size)
 
 
 @router.get("/players/{player_id}", response_model=PlayerDetailOut, summary="Ficha completa de un deportista")
@@ -137,7 +163,12 @@ def player(player_id: int, db: Db):
 
 
 @router.put("/players/{player_id}", response_model=PlayerDetailOut, summary="Editar un deportista (categoría, cuota, estado…)")
-def update_player(player_id: int, data: PlayerAdminUpdate, service: Enrollments):
+def update_player(
+    player_id: int,
+    data: PlayerAdminUpdate,
+    service: Enrollments,
+    _rl: None = Depends(admin_write_rate_limit),
+):
     return _admin_detail(service.update(player_id, data))
 
 
@@ -202,29 +233,48 @@ def set_coach_active(coach_id: int, service: Annotated[CoachService, Depends(get
 
 # ---------- payments
 
-@router.get("/payments", response_model=list[PaymentAdminOut], summary="Pagos (filtros por estado, deportista y periodo)")
+@router.get("/payments", response_model=PaginatedResponse[PaymentAdminOut], summary="Pagos (filtros por estado, deportista y periodo, paginado)")
 def payments(
     service: Payments,
     status_filter: PaymentStatus | None = Query(default=None, alias="status"),
     player_id: int | None = None,
     year: int | None = None,
     month: int | None = Query(default=None, ge=1, le=12),
+    page: int = Query(default=1, ge=1),
+    size: int = Query(default=20, ge=1, le=100),
 ):
-    return [payment_admin_out(p) for p in service.search(status=status_filter, player_id=player_id, year=year, month=month)]
+    items, total = service.search(page=page, size=size, status=status_filter, player_id=player_id, year=year, month=month)
+    return PaginatedResponse(items=[payment_admin_out(p) for p in items], total=total, page=page, size=size, pages=(total + size - 1) // size)
 
 
 @router.post("/payments", response_model=PaymentAdminOut, status_code=status.HTTP_201_CREATED, summary="Registrar un pago recibido (efectivo o Nequi por WhatsApp); queda verificado")
-def register_payment(data: PaymentAdminIn, admin: Admin, service: Payments):
+def register_payment(
+    data: PaymentAdminIn,
+    admin: Admin,
+    service: Payments,
+    _rl: None = Depends(admin_write_rate_limit),
+):
     return payment_admin_out(service.register_by_admin(admin, data))
 
 
 @router.post("/payments/{payment_id}/verify", response_model=PaymentAdminOut, summary="Verificar un pago")
-def verify_payment(payment_id: int, admin: Admin, service: Payments):
+def verify_payment(
+    payment_id: int,
+    admin: Admin,
+    service: Payments,
+    _rl: None = Depends(admin_write_rate_limit),
+):
     return payment_admin_out(service.verify(admin, payment_id))
 
 
 @router.post("/payments/{payment_id}/reject", response_model=PaymentAdminOut, summary="Rechazar un pago")
-def reject_payment(payment_id: int, data: RejectIn, admin: Admin, service: Payments):
+def reject_payment(
+    payment_id: int,
+    data: RejectIn,
+    admin: Admin,
+    service: Payments,
+    _rl: None = Depends(admin_write_rate_limit),
+):
     return payment_admin_out(service.reject(admin, payment_id, data))
 
 

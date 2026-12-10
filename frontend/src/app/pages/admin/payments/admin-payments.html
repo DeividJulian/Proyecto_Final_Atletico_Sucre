@@ -138,6 +138,14 @@
             </li>
           }
         </ul>
+
+        @if (pagination().pages > 1) {
+          <nav class="pagination" aria-label="Paginación de pagos">
+            <button type="button" class="btn btn--outline" (click)="changePaymentsPage(pagination().page - 1)" [disabled]="pagination().page === 1">← Anterior</button>
+            <span class="pagination__info">Página {{ pagination().page }} de {{ pagination().pages }} ({{ pagination().total }} total)</span>
+            <button type="button" class="btn btn--outline" (click)="changePaymentsPage(pagination().page + 1)" [disabled]="pagination().page === pagination().pages">Siguiente →</button>
+          </nav>
+        }
       } @else {
         <p class="empty card">{{ view() === 'verificar' ? 'No hay pagos por verificar.' : 'Todavía no hay pagos.' }}</p>
       }

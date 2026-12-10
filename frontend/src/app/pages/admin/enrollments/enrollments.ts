@@ -11,6 +11,7 @@ import { NotificationService } from '../../../core/services/notification.service
 import { formatPhone } from '../../../core/utils/format';
 import { ConfirmService } from '../../../shared/confirm/confirm.service';
 import { openWhatsApp } from '../../../shared/whatsapp/whatsapp';
+import { PaginatedResponse } from '../../../core/models/staff';
 
 type Filter = 'pending' | 'approved' | 'rejected' | 'inactive';
 
@@ -42,6 +43,7 @@ export class AdminEnrollments implements OnInit {
   protected readonly expanded = signal<number | null>(null);
   protected readonly busy = signal<number | null>(null);
   protected readonly notices = signal<Notice[]>([]);
+  protected readonly pagination = signal({ page: 1, size: 20, total: 0, pages: 0 });
   /** Category and fee chosen on screen before approving, per player. */
   protected readonly choice: Record<number, { category_id: number | null; monthly_fee: number }> = {};
 
@@ -61,21 +63,29 @@ export class AdminEnrollments implements OnInit {
 
   setFilter(value: Filter): void {
     this.filter.set(value);
+    this.pagination.update(p => ({ ...p, page: 1 }));
     this.load();
   }
 
   load(): void {
     this.players.set(null);
     this.expanded.set(null);
-    this.api.enrollments(this.filter()).subscribe({
-      next: (list) => {
-        for (const player of list) {
+    const { page, size } = this.pagination();
+    this.api.enrollments(this.filter(), page, size).subscribe({
+      next: (res: PaginatedResponse<Player>) => {
+        for (const player of res.items) {
           this.choice[player.id] = { category_id: player.category?.id ?? null, monthly_fee: player.monthly_fee };
         }
-        this.players.set(list);
+        this.players.set(res.items);
+        this.pagination.update(p => ({ ...p, total: res.total, pages: res.pages }));
       },
       error: (err) => this.notify.error(apiErrorMessage(err)),
     });
+  }
+
+  changePage(page: number): void {
+    this.pagination.update(p => ({ ...p, page }));
+    this.load();
   }
 
   toggle(player: Player): void {

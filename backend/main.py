@@ -164,9 +164,11 @@ async def security_headers(request: Request, call_next):
 @app.middleware("http")
 async def log_requests(request: Request, call_next):
     started = time.perf_counter()
+    
+    # Don't read request body in middleware - it breaks multipart and streaming responses
     response = await call_next(request)
+    
     if request.url.path == "/health":
-        # Not one line per visit (a monitor calls it every few minutes): one summary per hour
         _health["hits"] += 1
         if time.monotonic() - _health["since"] >= HEALTH_SUMMARY_EVERY:
             logger.info("Health: %d visitas en la última hora", _health["hits"])
@@ -175,6 +177,49 @@ async def log_requests(request: Request, call_next):
     logger.info("%s %s -> %s (%.0f ms)", request.method, request.url.path, response.status_code,
                 (time.perf_counter() - started) * 1000)
     return response
+
+
+# ---------- audit log middleware (write operations on admin/coach endpoints)
+# Temporarily disabled due to middleware interference with response streaming
+# TODO: Re-enable with proper async handling
+
+# WRITE_PATHS = ("/admin/", "/coach/")
+# WRITE_METHODS = ("POST", "PUT", "PATCH", "DELETE")
+#
+# @app.middleware("http")
+# async def audit_log(request: Request, call_next):
+#     path = request.url.path
+#     method = request.method
+#     
+#     if not (path.startswith(WRITE_PATHS) and method in WRITE_METHODS):
+#         return await call_next(request)
+#     
+#     user = getattr(request.state, "user", None)
+#     response = await call_next(request)
+#     
+#     if 200 <= response.status_code < 400:
+#         try:
+#             from services.audit import log_audit
+#             from services.rate_limit import client_ip
+#             from database import SessionLocal
+#             
+#             with SessionLocal() as session:
+#                 log_audit(
+#                     session=session,
+#                     user=user,
+#                     action=f"{method.lower()}_{path.strip('/').replace('/', '_')}",
+#                     entity_type=path.split("/")[2] if len(path.split("/")) > 2 else "unknown",
+#                     entity_id=None,
+#                     old_value=None,
+#                     new_value={"path": path, "method": method, "status": response.status_code},
+#                     ip_address=client_ip(request),
+#                     user_agent=request.headers.get("user-agent"),
+#                 )
+#                 session.commit()
+#         except Exception as exc:
+#             logger.warning("Audit log failed: %s", exc)
+#     
+#     return response
 
 
 # ---------- uniform errors: always {"detail": "texto en español"}

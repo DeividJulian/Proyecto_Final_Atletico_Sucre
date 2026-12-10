@@ -89,8 +89,8 @@ class PaymentService:
 
     # ---------- admin
 
-    def search(self, **filters):
-        return self.payments.search(**filters)
+    def search(self, page: int = 1, size: int = 20, **filters):
+        return self.payments.search(page=page, size=size, **filters)
 
     def register_by_admin(self, admin: User, data: PaymentAdminIn) -> Payment:
         player = self.players.get(data.player_id)
@@ -170,7 +170,8 @@ class PaymentService:
         buffer = io.StringIO()
         writer = csv.writer(buffer, delimiter=";")
         writer.writerow(["id", "deportista", "acudiente", "concepto", "año", "mes", "valor", "método", "fecha", "estado", "referencia"])
-        for p in self.payments.search():
+        payments, _ = self.payments.search()
+        for p in payments:
             writer.writerow([
                 p.id, p.player.full_name, p.player.guardian.full_name, p.concept, p.period_year or "",
                 p.period_month or "", p.amount, p.method, p.paid_on.isoformat(), p.status, p.reference_number or "",

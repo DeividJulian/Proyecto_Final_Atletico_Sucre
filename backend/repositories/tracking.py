@@ -65,7 +65,9 @@ class PaymentRepository(SqlAlchemyRepository[Payment]):
         player_id: int | None = None,
         year: int | None = None,
         month: int | None = None,
-    ) -> Sequence[Payment]:
+        page: int = 1,
+        size: int = 20,
+    ) -> tuple[Sequence[Payment], int]:
         statement = select(Payment).options(selectinload(Payment.player).selectinload(Player.guardian))
         if status:
             statement = statement.where(Payment.status == status)
@@ -75,7 +77,10 @@ class PaymentRepository(SqlAlchemyRepository[Payment]):
             statement = statement.where(Payment.period_year == year)
         if month:
             statement = statement.where(Payment.period_month == month)
-        return self.session.scalars(statement.order_by(Payment.created_at.desc())).all()
+        total = self.session.scalar(select(func.count()).select_from(statement.subquery())) or 0
+        offset = (page - 1) * size
+        items = self.session.scalars(statement.order_by(Payment.created_at.desc()).offset(offset).limit(size)).all()
+        return items, total
 
     def count_by_status(self, status: str) -> int:
         return self.session.scalar(select(func.count()).select_from(Payment).where(Payment.status == status)) or 0

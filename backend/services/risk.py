@@ -34,7 +34,9 @@ class RiskService:
             raise ServiceUnavailable(str(error)) from error
 
         today = today or date.today()
-        players = list(self.players.search(category_id=category_id, status=EnrollmentStatus.APPROVED))
+        players = self.players.list_by_status(EnrollmentStatus.APPROVED)
+        if category_id:
+            players = [p for p in players if p.category_id == category_id]
         rows = [
             build_features(
                 player,

@@ -2,9 +2,9 @@
 from datetime import date
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, Query, Request, status
 
-from dependencies import get_coaching_service, get_family_service, get_payment_service
+from dependencies import get_coaching_service, get_family_service, get_payment_service, coach_write_rate_limit
 from models import User
 from schemas import (
     AccountStatusOut,
@@ -48,7 +48,13 @@ def player(player_id: int, user: Coach, service: Coaching):
 
 
 @router.put("/players/{player_id}/sports", response_model=PlayerOut, summary="Asignar dorsal y posición")
-def update_sports(player_id: int, data: PlayerSportsUpdate, user: Coach, service: Coaching):
+def update_sports(
+    player_id: int,
+    data: PlayerSportsUpdate,
+    user: Coach,
+    service: Coaching,
+    _rl: None = Depends(coach_write_rate_limit),
+):
     return player_out(service.update_sports(user, player_id, data))
 
 
@@ -73,7 +79,13 @@ def attendance_sheet(session_id: int, user: Coach, service: Coaching, day: date 
 
 
 @router.put("/sessions/{session_id}/attendance", response_model=AttendanceSheetOut, summary="Guardar la asistencia")
-def save_attendance(session_id: int, data: AttendanceSheetIn, user: Coach, service: Coaching):
+def save_attendance(
+    session_id: int,
+    data: AttendanceSheetIn,
+    user: Coach,
+    service: Coaching,
+    _rl: None = Depends(coach_write_rate_limit),
+):
     return service.save_sheet(user, session_id, data)
 
 

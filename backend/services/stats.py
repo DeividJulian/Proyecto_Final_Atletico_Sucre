@@ -26,7 +26,7 @@ class StatsService:
         month_start = datetime(today.year, today.month, 1, tzinfo=timezone.utc)
         next_month = datetime(today.year + (today.month == 12), today.month % 12 + 1, 1, tzinfo=timezone.utc)
 
-        approved = self.players.search(status=EnrollmentStatus.APPROVED)
+        approved = self.players.list_by_status(EnrollmentStatus.APPROVED)
         up_to_date = sum(1 for p in approved if self.payment_service.account(p).is_up_to_date)
 
         counts = self.attendance.status_counts_since(today - timedelta(days=30))

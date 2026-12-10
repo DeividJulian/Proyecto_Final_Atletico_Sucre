@@ -11,7 +11,9 @@ def _last_tuesday() -> date:
 
 def test_enrollment_approval_and_coach_visibility(client, family_a, admin_token, coach_token):
     pending = client.get("/admin/enrollments", headers=auth(admin_token)).json()
-    assert len(pending) == 2
+    # Handle paginated response
+    pending_items = pending.get("items", pending)
+    assert len(pending_items) == 2
     child = family_a["players"][0]  # Categoría 2014-2015, the test coach's category
 
     # Before approval the coach does not see the child

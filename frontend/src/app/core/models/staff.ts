@@ -1,6 +1,14 @@
 /** Shapes of the coach (/coach/*) and admin (/admin/*) endpoints. Field names match the API. */
 import { AttendanceStatus, EnrollmentStatus, Payment, PaymentConcept, PaymentMethod, Player } from './family';
 
+export interface PaginatedResponse<T> {
+  items: T[];
+  total: number;
+  page: number;
+  size: number;
+  pages: number;
+}
+
 export interface AttendanceRow {
   player_id: number;
   player_name: string;
